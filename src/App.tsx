@@ -1,4 +1,4 @@
-﻿import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
+import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
 import { Book } from './components/Book'
 import { Masthead, Nav, Rail } from './components/Chrome'
 import { FlipField, type FlipHandle } from './components/FlipField'
@@ -66,7 +66,7 @@ export default function App() {
     window.addEventListener('resize', onResize)
     window.addEventListener('pointermove', onPointer, { passive: true })
     void engine.playIntro(initial.current.section)
-    const enter = window.setTimeout(() => setEntering(true), 1020)
+    const enter = window.setTimeout(() => setEntering(true), 640)
 
     return () => {
       window.clearTimeout(enter)
@@ -216,15 +216,16 @@ export default function App() {
     <div className="app" onPointerDown={onPointerDown} onPointerUp={onPointerUp}>
       <canvas ref={posterRef} className="plate plate--poster" aria-hidden="true" />
       <canvas ref={curtainRef} className="plate plate--curtain" aria-hidden="true" />
-      <div className="grain" aria-hidden="true" />
+      <div className="starfield" aria-hidden="true">
+        <span className="starfield__patch starfield__patch--tr" />
+        <span className="starfield__patch starfield__patch--bl" />
+      </div>
+      <div className="spectrum" aria-hidden="true">
+        <i />
+        <i />
+        <i />
+      </div>
       <FlipField ref={flipRef} />
-      <div className="frame-marks" aria-hidden="true" />
-      <div className="vrail vrail--left" aria-hidden="true">
-        FORM · FARBE · FUNKTION
-      </div>
-      <div className="vrail vrail--right" aria-hidden="true">
-        平板印刷 · 单屏 · 无滚动
-      </div>
 
       <Masthead soundOn={soundEnabled} onToggleSound={toggleSound} />
       <Nav current={section} go={navigate} onHover={() => kitRef.current?.play('tick', 0.5)} />

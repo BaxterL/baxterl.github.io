@@ -6,7 +6,7 @@ export function Book({ onClose }: { onClose: () => void }) {
       <div className="book__head">
         <h1 className="book__title">
           命令宝典
-          <small>THE COMMAND BOOK · 旧站收录 · 链接原样保留</small>
+          <small>THE COMMAND BOOK │ 旧站收录 │ 链接原样保留</small>
         </h1>
         <button type="button" className="btn" onClick={onClose}>
           <span className="btn__arrow">←</span> 返回索引

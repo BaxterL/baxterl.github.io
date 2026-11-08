@@ -1,4 +1,4 @@
-﻿import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react'
+import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react'
 import { gsap } from 'gsap'
 
 export interface FlipHandle {
@@ -63,7 +63,7 @@ export const FlipField = forwardRef<FlipHandle>(function FlipField(_props, ref) 
             {
               rotateY: (i: number) => dir[i] * 180,
               transformPerspective: 900,
-              duration: 0.42,
+              duration: 0.34,
               ease: 'power2.inOut',
               delay: (i: number) => jitter(i),
               stagger: { each: 0.001, from: 'center', grid: [grid.rows, grid.cols] },
@@ -89,7 +89,7 @@ export const FlipField = forwardRef<FlipHandle>(function FlipField(_props, ref) 
             {
               rotateY: (i: number) => dir[i] * 360,
               transformPerspective: 900,
-              duration: 0.46,
+              duration: 0.38,
               ease: 'power2.inOut',
               delay: (i: number) => jitter(i),
               stagger: { each: 0.001, from: 'edges', grid: [grid.rows, grid.cols] },

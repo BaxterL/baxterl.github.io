@@ -1,4 +1,4 @@
-﻿import { gsap } from 'gsap'
+import { gsap } from 'gsap'
 import { METRICS, type Metrics } from './layout'
 import { drawActor, drawCurtain, drawGrid, type CurtainState, type Gesture } from './painter'
 import { ACTORS, POSES, POSES_M, type ActorSpec, type Pose, type SectionId } from './poses'
@@ -32,12 +32,8 @@ export class PosterEngine {
     asm: 1,
   }))
   private order: number[] = []
-  private clock = 0
   private raf = 0
-  private last = 0
   private running = false
-  private pointer = { x: 0, y: 0 }
-  private drift = { x: 0, y: 0 }
   private grid = { v: 0 }
   private morphTl: gsap.core.Timeline | null = null
   private introTl: gsap.core.Timeline | null = null
@@ -48,9 +44,8 @@ export class PosterEngine {
     this.sound = opts.sound ?? (() => {})
     this.reduce =
       typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    // paint order: black plate first, ink and colour over it, paper knockouts last
-    const z = (spec: ActorSpec) => (spec.id === 'blockInk' ? 0 : spec.ink === 'paper' ? 2 : 1)
-    this.order = ACTORS.map((_, i) => i).sort((a, b) => z(ACTORS[a]) - z(ACTORS[b]))
+    // paint order: the violet field first, chart lines next, stars last
+    this.order = ACTORS.map((_, i) => i).sort((a, b) => ACTORS[a].layer - ACTORS[b].layer)
   }
 
   attach(poster: HTMLCanvasElement, curtain: HTMLCanvasElement) {
@@ -71,7 +66,7 @@ export class PosterEngine {
       this.curtainTl = gsap.fromTo(
         this.curtain,
         { p: 0 },
-        { p: 1, duration: 0.46, ease: 'power2.in', onComplete: resolve },
+        { p: 1, duration: 0.34, ease: 'power2.in', onComplete: resolve },
       )
     })
   }
@@ -82,7 +77,7 @@ export class PosterEngine {
     return new Promise((resolve) => {
       this.curtainTl = gsap.to(this.curtain, {
         p: 0,
-        duration: 0.54,
+        duration: 0.4,
         ease: 'power2.inOut',
         onComplete: () => {
           this.curtain.revealing = false
@@ -133,24 +128,14 @@ export class PosterEngine {
     this.render()
   }
 
-  setPointer(nx: number, ny: number) {
-    this.pointer.x = Math.max(-1, Math.min(1, nx))
-    this.pointer.y = Math.max(-1, Math.min(1, ny))
-  }
+  /** Kept for the pointer listener; the star chart itself never moves. */
+  setPointer(_nx: number, _ny: number) {}
 
   start() {
     if (this.running) return
     this.running = true
-    this.last = performance.now()
     const tick = () => {
       if (!this.running) return
-      const now = performance.now()
-      const dt = Math.min(0.05, (now - this.last) / 1000)
-      this.last = now
-      this.clock += dt
-      const k = this.reduce ? 0 : Math.min(1, dt * 5)
-      this.drift.x += (this.pointer.x * 9 - this.drift.x) * k
-      this.drift.y += (this.pointer.y * 9 - this.drift.y) * k
       this.render()
       this.raf = requestAnimationFrame(tick)
     }
@@ -176,11 +161,7 @@ export class PosterEngine {
     drawGrid(ctx, this.mt, this.grid.v)
     for (const i of this.order) {
       const { spec, pose, asm } = this.actors[i]
-      drawActor(ctx, this.mt, spec, pose, {
-        clock: this.clock,
-        parallax: { x: this.drift.x, y: this.drift.y },
-        asm,
-      })
+      drawActor(ctx, this.mt, spec, pose, { asm })
     }
   }
 
@@ -196,7 +177,7 @@ export class PosterEngine {
     }
     const tl = gsap.timeline()
     this.introTl = tl
-    tl.fromTo(this.grid, { v: 0 }, { v: 1, duration: 1.1, ease: 'power2.out' }, 0)
+    tl.fromTo(this.grid, { v: 0 }, { v: 1, duration: 0.55, ease: 'power2.out' }, 0)
     this.actors.forEach((actor, i) => {
       const { spec, pose } = actor
       const target = this.poseOf(start, spec.id)
@@ -206,15 +187,15 @@ export class PosterEngine {
       pose.r = target.r
       pose.a = 0
       actor.asm = 0
-      const at = 0.12 + i * 0.045
-      tl.to(pose, { y: target.y, duration: 0.7, ease: 'power2.in' }, at)
-      tl.to(pose, { a: target.a, duration: 0.2, ease: 'power2.out' }, at)
-      tl.to(actor, { asm: 1, duration: 0.72, ease: 'power2.out' }, at + 0.06)
+      const at = 0.08 + i * 0.03
+      tl.to(pose, { y: target.y, duration: 0.4, ease: 'power2.in' }, at)
+      tl.to(pose, { a: target.a, duration: 0.16, ease: 'power2.out' }, at)
+      tl.to(actor, { asm: 1, duration: 0.38, ease: 'power2.out' }, at + 0.04)
     })
-    tl.call(() => this.sound('thock', 0.9), [], 0.16)
-    tl.call(() => this.sound('clack', 0.8), [], 0.32)
-    tl.call(() => this.sound('impact', 0.7), [], 0.62)
-    tl.call(() => this.sound('tick', 0.7), [], 1.02)
+    tl.call(() => this.sound('thock', 0.9), [], 0.08)
+    tl.call(() => this.sound('clack', 0.8), [], 0.2)
+    tl.call(() => this.sound('impact', 0.7), [], 0.38)
+    tl.call(() => this.sound('tick', 0.7), [], 0.6)
     return new Promise((resolve) => tl.eventCallback('onComplete', resolve))
   }
 
@@ -245,10 +226,10 @@ export class PosterEngine {
       tl.set(actor, { asm: 0.15 }, 0.01 * i)
       tl.to(
         pose,
-        { x: t.x, y: t.y, s: t.s, r: t.r, a: t.a, duration: 0.6, ease: 'power2.inOut' },
-        0.01 * i,
+        { x: t.x, y: t.y, s: t.s, r: t.r, a: t.a, duration: 0.34, ease: 'power2.inOut' },
+        0.008 * i,
       )
-      tl.to(actor, { asm: 1, duration: 0.72, ease: 'power2.out' }, 0.06 + 0.012 * i)
+      tl.to(actor, { asm: 1, duration: 0.4, ease: 'power2.out' }, 0.04 + 0.01 * i)
     })
   }
 

@@ -44,7 +44,7 @@ export function SectionView({
 function Head({ meta, kicker }: { meta: string; kicker: string }) {
   return (
     <div className="section__head reveal" style={r(0)}>
-      <span className="section__num">{meta}</span>
+      <span className="section__num">// {meta}</span>
       <span className="section__kicker">{kicker}</span>
     </div>
   )
@@ -72,7 +72,7 @@ function Home({ go }: { go: (s: SectionId) => void }) {
         <b>PORTFOLIO</b>
         <span>2019 — 2026</span>
       </div>
-      <Head meta="00" kicker="INDEX · 作品集" />
+      <Head meta="00" kicker="INDEX │ 作品集" />
       <Title zh={SITE.name} latin={SITE.latin} />
       <p className="section__lead reveal" style={r(4)}>
         {SITE.tagline}
@@ -102,7 +102,7 @@ function Work({ go }: { go: (s: SectionId) => void }) {
   const current = WORK.find((w) => w.id === hover)
   return (
     <>
-      <Head meta="01" kicker="WORK · 时间线 2019—2026 · ★ 代表作" />
+      <Head meta="01" kicker="WORK │ 时间线 2019—2026 │ 代表作" />
       <Title zh="一路做过来" />
       <div className="timeline reveal" style={r(2)} onPointerLeave={() => setHover(null)}>
         {PERIODS.map((period) => (
@@ -129,11 +129,7 @@ function Work({ go }: { go: (s: SectionId) => void }) {
                     style={{ '--c': PHASES[w.phase].color } as CSSProperties}
                   >
                     <i className="tl-card__dot" />
-                    {w.pick && (
-                      <i className="tl-card__pick" title="代表作">
-                        ★
-                      </i>
-                    )}
+                    {w.pick && <i className="tl-card__pick" title="代表作" />}
                     {w.href && (
                       <i className="tl-card__go" title="可打开">
                         ↗
@@ -150,10 +146,10 @@ function Work({ go }: { go: (s: SectionId) => void }) {
       </div>
       <div className="tl-caption reveal" style={r(5)}>
         <span className="tl-caption__tag">
-          {current ? `${current.period} · ${PHASES[current.phase].zh}` : '2019 → 2026'}
+          {current ? `${current.period} │ ${PHASES[current.phase].zh}` : '2019 → 2026'}
         </span>
         <span className="tl-caption__desc">
-          {current ? current.desc : '★ 代表作 · 悬停查看细节，点击打开 · 全部仓库在下一页'}
+          {current ? current.desc : '代表作 │ 悬停查看细节，点击打开 │ 全部仓库在下一页'}
         </span>
       </div>
       <div className="section__foot reveal" style={r(6)}>
@@ -180,7 +176,7 @@ function Repos() {
 
   return (
     <>
-      <Head meta="02" kicker={`REPOS · ${REPOS.length} 个公开仓库`} />
+      <Head meta="02" kicker={`REPOS │ ${REPOS.length} 个公开仓库`} />
       <Title zh="仓库" latin="REPOS" />
       <div className="langmix reveal" style={r(2)}>
         <span className="pills__label">LANG</span>
@@ -234,7 +230,7 @@ function Repos() {
       </div>
       <div className="tl-caption reveal" style={r(4)}>
         <span className="tl-caption__tag">GITHUB</span>
-        <span className="tl-caption__desc">按最近提交排序 · 语言来自 GitHub 统计 · 点击打开</span>
+        <span className="tl-caption__desc">按最近提交排序 │ 语言来自 GitHub 统计 │ 点击打开</span>
       </div>
     </>
   )
@@ -243,7 +239,7 @@ function Repos() {
 function About({ go }: { go: (s: SectionId) => void }) {
   return (
     <>
-      <Head meta="03" kicker="ABOUT · 关于" />
+      <Head meta="03" kicker="ABOUT │ 关于" />
       <Title zh="做东西的人" latin="ABOUT" />
       <div className="section__body reveal" style={r(3)}>
         {ABOUT.map((p) => (
@@ -266,7 +262,7 @@ function About({ go }: { go: (s: SectionId) => void }) {
       </div>
       <p className="likes reveal" style={r(5)}>
         <span className="pills__label">ALSO INTO</span>
-        {INTERESTS.join(' · ')}
+        {INTERESTS.join(' │ ')}
       </p>
       <div className="section__foot reveal" style={r(6)}>
         <button className="btn" onClick={() => go('terminal')}>
@@ -280,7 +276,7 @@ function About({ go }: { go: (s: SectionId) => void }) {
 function Links({ go }: { go: (s: SectionId) => void }) {
   return (
     <>
-      <Head meta="04" kicker="LINKS · 联系" />
+      <Head meta="04" kicker="LINKS │ 联系" />
       <Title zh="从这里出去" />
       <div className="links">
         {LINKS.map((l, i) => (
@@ -323,7 +319,7 @@ function Links({ go }: { go: (s: SectionId) => void }) {
 function TerminalScreen() {
   return (
     <>
-      <Head meta="05" kicker="TERMINAL · WHOAMI" />
+      <Head meta="05" kicker="TERMINAL │ WHOAMI" />
       <div className="final">
         <div className="final__main">
           <p className="final__prompt reveal" style={r(1)}>

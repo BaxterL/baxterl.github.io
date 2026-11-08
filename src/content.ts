@@ -3,7 +3,7 @@
 export const SITE = {
   name: '凛冬初十',
   latin: 'BAXTERL',
-  role: 'MINECRAFT 指令 · 小工具 · AI 应用',
+  role: 'MINECRAFT 指令 │ 小工具 │ AI 应用',
   tagline:
     '2019 年开始做 Minecraft 原版内容，后来写过工具、系统和模组，现在主要做 AI 应用与网页动效。基本都是从零写完，然后把能开的都开源了。',
   location: '重庆 · UTC+8',
@@ -17,11 +17,11 @@ export const SITE = {
 export type Phase = 'mc' | 'tool' | 'solo' | 'ai' | 'video'
 
 export const PHASES: Record<Phase, { zh: string; en: string; color: string }> = {
-  mc: { zh: '我的世界', en: 'MINECRAFT', color: '#E03C31' },
-  tool: { zh: '工具', en: 'TOOLS', color: '#1E4FA3' },
-  solo: { zh: '独立项目', en: 'SOLO', color: '#8A7A55' },
-  ai: { zh: 'AI 应用', en: 'AI', color: '#111111' },
-  video: { zh: '影像', en: 'VIDEO', color: '#F2B705' },
+  mc: { zh: '我的世界', en: 'MINECRAFT', color: '#9859FF' },
+  tool: { zh: '工具', en: 'TOOLS', color: '#5D5970' },
+  solo: { zh: '独立项目', en: 'SOLO', color: '#5D5970' },
+  ai: { zh: 'AI 应用', en: 'AI', color: '#1A1726' },
+  video: { zh: '影像', en: 'VIDEO', color: '#9859FF' },
 }
 
 export interface WorkItem {
@@ -192,7 +192,7 @@ export const STACK: StackGroup[] = [
 ]
 
 export const FACTS: Array<{ k: string; v: string }> = [
-  { k: '起点', v: '2019 · Minecraft' },
+  { k: '起点', v: '2019 │ Minecraft' },
   { k: '公开仓库', v: '24 个' },
   { k: '位置', v: '重庆' },
   { k: '状态', v: '独立开发中' },

@@ -103,7 +103,7 @@ export function Rail({
   return (
     <footer className="rail">
       <span>
-        © {SITE.year} {SITE.name} / {SITE.latin}
+        © {SITE.year} {SITE.name} │ {SITE.latin}
       </span>
       <span className="rail__hint">
         {autoPlay ? (

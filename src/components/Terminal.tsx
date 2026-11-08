@@ -55,11 +55,7 @@ export function TerminalView() {
   return (
     <div className="term">
       <div className="term__bar">
-        <span className="term__dots" aria-hidden="true">
-          <i />
-          <i />
-          <i />
-        </span>
+        <span className="term__seal" aria-hidden="true" />
         <span className="term__title">baxterl@tenflake: ~</span>
         <span className="term__meta">tty0</span>
       </div>
