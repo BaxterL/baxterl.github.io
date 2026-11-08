@@ -135,15 +135,15 @@ export const SECTION_META: Record<SectionId, { num: string; zh: string; en: stri
 /** Portrait poster: the chart sinks under the type instead of beside it. */
 export const POSES_M: Record<SectionId, Record<string, Pose>> = {
   home: {
-    field: { x: 0.66, y: 0.82, s: 1.5, r: 0, a: 0.9 },
-    orbitMain: { x: 0.66, y: 0.82, s: 2.6, r: 0, a: 0.7 },
-    starMajor: { x: 0.86, y: 0.68, s: 0.5, r: 0, a: 0.8 },
-    starGlint: { x: 0.16, y: 0.74, s: 0.24, r: 0, a: 0.9 },
-    constA: { x: 0.78, y: 0.9, s: 0.8, r: 0, a: 0.5 },
+    field: { x: 0.68, y: 0.76, s: 1.3, r: 0, a: 0.9 },
+    orbitMain: { x: 0.68, y: 0.76, s: 2.4, r: 0, a: 0.7 },
+    starMajor: { x: 0.86, y: 0.655, s: 0.5, r: 0, a: 0.8 },
+    starGlint: { x: 0.51, y: 0.682, s: 0.24, r: 0, a: 0.9 },
+    constA: { x: 0.86, y: 0.835, s: 0.8, r: 0, a: 0.5 },
     scaleA: off(0.5, 0.9),
     arcA: off(0.5, 0.7),
-    orbitThin: off(0.8, 0.8),
-    constB: off(0.6, 0.8),
+    orbitThin: { x: 0.7, y: 0.77, s: 1.75, r: 0, a: 0.22 },
+    constB: { x: 0.9, y: 0.72, s: 0.55, r: 0, a: 0.28 },
   },
   work: {
     starMajor: { x: 0.9, y: 0.08, s: 0.24, r: 0, a: 0.8 },

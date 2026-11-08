@@ -4,6 +4,7 @@ import {
   drawActor,
   drawCurtain,
   drawGrid,
+  drawSky,
   setPalette,
   type CurtainState,
   type Gesture,
@@ -174,8 +175,11 @@ export class PosterEngine {
       this.cctx.clearRect(0, 0, w, h)
       drawCurtain(this.cctx, this.mt, this.curtain)
     }
+    // absolute elapsed seconds: the painter derives every ring angle from this single
+    // clock, so intro / asm / morph never reset or jump it. 0 = fully static.
+    const spin = this.reduce ? 0 : (performance.now() - this.clock0) / 1000
+    drawSky(ctx, this.mt, this.grid.v, spin)
     drawGrid(ctx, this.mt, this.grid.v)
-    const spin = this.reduce ? 0 : ((performance.now() - this.clock0) / 1000) * 0.08
     for (const i of this.order) {
       const { spec, pose, asm } = this.actors[i]
       drawActor(ctx, this.mt, spec, pose, { asm, spin })
