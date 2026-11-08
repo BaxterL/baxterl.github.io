@@ -12,17 +12,57 @@ export interface CurtainState {
   revealing: boolean
 }
 
-export const INK_COLOR: Record<Ink, string> = {
-  orbit: '#9859FF',
-  flare: '#D1FF57',
-  cyan: '#62D4F5',
-  ink: '#1A1726',
-  ink2: '#5D5970',
-  paper: '#F2F1F6',
+export type ThemeName = 'light' | 'dark'
+
+interface Palette {
+  ink: Record<Ink, string>
+  orbitRgb: string
+  inkRgb: string
+  curtain: string
 }
 
-const ORBIT_RGB = '152,89,255'
-const INK_RGB = '26,23,38'
+const PALETTES: Record<ThemeName, Palette> = {
+  light: {
+    ink: {
+      orbit: '#9859FF',
+      flare: '#D1FF57',
+      cyan: '#62D4F5',
+      ink: '#1A1726',
+      ink2: '#5D5970',
+      paper: '#F2F1F6',
+    },
+    orbitRgb: '152,89,255',
+    inkRgb: '26,23,38',
+    curtain: '#1A1726',
+  },
+  dark: {
+    ink: {
+      orbit: '#B388FF',
+      flare: '#D1FF57',
+      cyan: '#7ADCF7',
+      ink: '#F2F1F6',
+      ink2: '#A9A3BD',
+      paper: '#131020',
+    },
+    orbitRgb: '179,136,255',
+    inkRgb: '242,241,246',
+    curtain: '#0E0B17',
+  },
+}
+
+export const INK_COLOR: Record<Ink, string> = { ...PALETTES.light.ink }
+let ORBIT_RGB = PALETTES.light.orbitRgb
+let INK_RGB = PALETTES.light.inkRgb
+let CURTAIN = PALETTES.light.curtain
+
+/** Swap the canvas palette; the chart is repainted on the next frame. */
+export function setPalette(theme: ThemeName) {
+  const p = PALETTES[theme]
+  Object.assign(INK_COLOR, p.ink)
+  ORBIT_RGB = p.orbitRgb
+  INK_RGB = p.inkRgb
+  CURTAIN = p.curtain
+}
 
 /* ------------------------------------------------------------------ star */
 
@@ -90,8 +130,10 @@ export function drawGrid(ctx: CanvasRenderingContext2D, mt: Metrics, p: number) 
   ctx.stroke()
 
   // lead lines end in a four-point star, never a crosshair
-  drawStar(ctx, x0 + (x1 - x0) * 0.76, y0 + (y1 - y0) * 0.32, 5, 'ink', 0.5 * e)
-  drawStar(ctx, x0 + (x1 - x0) * 0.28, y0 + (y1 - y0) * 0.72, 4.5, 'ink', 0.38 * e)
+  drawStar(ctx, x0 + (x1 - x0) * 0.76, y0 + (y1 - y0) * 0.32, 6.5, 'ink', 0.62 * e)
+  drawStar(ctx, x0 + (x1 - x0) * 0.28, y0 + (y1 - y0) * 0.72, 5, 'ink', 0.46 * e)
+  drawStar(ctx, x0 + (x1 - x0) * 0.52, y0 + (y1 - y0) * 0.32, 3.2, 'orbit', 0.7 * e)
+  drawStar(ctx, x0 + (x1 - x0) * 0.76, y0 + (y1 - y0) * 0.72, 3.6, 'orbit', 0.55 * e)
 
   ctx.strokeStyle = `rgba(${INK_RGB},${0.14 * e})`
   ctx.beginPath()
@@ -145,6 +187,8 @@ function pieceOffset(mode: SplitMode, k: number, n: number, m: number, away: num
 export interface DrawActorOptions {
   /** 1 = assembled, 0 = pieces exploded */
   asm?: number
+  /** slow astrolabe rotation, radians */
+  spin?: number
 }
 
 function drawShape(ctx: CanvasRenderingContext2D, m: number, spec: ActorSpec, asm: number) {
@@ -184,7 +228,9 @@ function drawShape(ctx: CanvasRenderingContext2D, m: number, spec: ActorSpec, as
         }
         ctx.strokeStyle = col
         ctx.stroke()
-        drawStar(ctx, 0, -m * 0.58, 4.5, 'ink', 0.9)
+        drawStar(ctx, 0, -m * 0.58, 6, 'ink', 0.95)
+        drawStar(ctx, m * 0.41, m * 0.41, 3.2, 'ink', 0.72)
+        drawStar(ctx, -m * 0.3, m * 0.5, 2.6, 'ink', 0.55)
         break
       }
       case 'arc': {
@@ -280,7 +326,7 @@ function drawShape(ctx: CanvasRenderingContext2D, m: number, spec: ActorSpec, as
         ctx.lineTo(w * 0.3, h * 0.16)
         ctx.stroke()
 
-        drawStar(ctx, 0, -h * 0.06, m * 0.28, 'flare', 1)
+        drawStar(ctx, 0, -h * 0.06, m * 0.32, 'flare', 1)
         break
       }
   }
@@ -301,6 +347,7 @@ export function drawActor(
   const asm = clamp(opt.asm ?? 1)
   const away = 1 - asm
   const split = SPLIT[spec.shape]
+  const spin = spec.shape === 'orbit' ? (opt.spin ?? 0) : 0
 
   const render = (dx: number, dy: number, rot: number, clip: (() => void) | null) => {
     ctx.save()
@@ -314,7 +361,7 @@ export function drawActor(
   }
 
   if (!split || away <= 0.002) {
-    render(0, 0, 0, null)
+    render(0, 0, spin, null)
     return
   }
   for (let k = 0; k < split.n; k++) {
@@ -354,7 +401,7 @@ export function drawCurtain(ctx: CanvasRenderingContext2D, mt: Metrics, s: Curta
       const l = s.revealing ? 1 - local(q, i, BARS, 0.032, true) : local(q, i, BARS, 0.032, false)
       if (l <= 0.001) continue
       const hh = mt.h * l
-      ctx.fillStyle = INK_COLOR.ink
+      ctx.fillStyle = CURTAIN
       ctx.fillRect(i * bw, s.revealing ? 0 : mt.h - hh, bw, hh)
       ctx.fillStyle = INK_COLOR.orbit
       ctx.fillRect(i * bw, s.revealing ? 0 : mt.h - hh, 1.5, hh)
@@ -372,7 +419,7 @@ export function drawCurtain(ctx: CanvasRenderingContext2D, mt: Metrics, s: Curta
       if (l <= 0.001) continue
       const ww = mt.w * l
       const x = i % 2 === 0 ? 0 : mt.w - ww
-      ctx.fillStyle = INK_COLOR.ink
+      ctx.fillStyle = CURTAIN
       ctx.fillRect(x, i * bh, ww, bh)
       ctx.fillStyle = INK_COLOR.orbit
       ctx.fillRect(x, i * bh, ww, 1.5)
@@ -389,7 +436,7 @@ export function drawCurtain(ctx: CanvasRenderingContext2D, mt: Metrics, s: Curta
           ? 1 - local(q, rank, rows, 0.045, true)
           : local(q, rank, rows, 0.045, false)
         if (l <= 0.001) continue
-        ctx.fillStyle = INK_COLOR.ink
+        ctx.fillStyle = CURTAIN
         const hh = ch * l
         ctx.fillRect(c * cw, r * ch + (ch - hh) / 2, cw + 0.5, hh)
         if ((c + r) % 9 === 0) {
@@ -409,7 +456,7 @@ export function drawCurtain(ctx: CanvasRenderingContext2D, mt: Metrics, s: Curta
     ctx.moveTo(0, 0)
     ctx.arc(0, 0, r, 90 * (Math.PI / 180) * swing, 90 * (Math.PI / 180) * swing + Math.PI / 2)
     ctx.closePath()
-    ctx.fillStyle = INK_COLOR.ink
+    ctx.fillStyle = CURTAIN
     ctx.fill()
     ctx.restore()
     ctx.save()
@@ -419,7 +466,7 @@ export function drawCurtain(ctx: CanvasRenderingContext2D, mt: Metrics, s: Curta
     ctx.moveTo(0, 0)
     ctx.arc(0, 0, r, b0, b0 + Math.PI / 2)
     ctx.closePath()
-    ctx.fillStyle = INK_COLOR.ink
+    ctx.fillStyle = CURTAIN
     ctx.fill()
     ctx.restore()
 
@@ -441,7 +488,7 @@ export function drawCurtain(ctx: CanvasRenderingContext2D, mt: Metrics, s: Curta
 
   if (p > 0.965) {
     ctx.globalAlpha = 1
-    ctx.fillStyle = INK_COLOR.ink
+    ctx.fillStyle = CURTAIN
     ctx.fillRect(0, 0, mt.w, mt.h)
     drawStar(ctx, mt.w / 2, mt.h / 2, 11, 'flare', 1)
     ctx.strokeStyle = INK_COLOR.orbit

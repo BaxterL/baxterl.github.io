@@ -21,6 +21,7 @@ const shots = arg('shots', 'home').split(',').map((s) => s.trim()).filter(Boolea
 const chromePath = arg('chrome', 'C:/Program Files/Google/Chrome/Application/chrome.exe')
 const port = Number(arg('port', 9400 + Math.floor(Math.random() * 200)))
 const prefix = arg('prefix', '')
+const scheme = arg('scheme', '')
 
 await mkdir(outDir, { recursive: true })
 
@@ -101,6 +102,13 @@ await send(
   { width, height, deviceScaleFactor: Number(arg('dpr', 1)), mobile: width < 700 },
   sessionId,
 )
+if (scheme === 'dark' || scheme === 'light') {
+  await send(
+    'Emulation.setEmulatedMedia',
+    { features: [{ name: 'prefers-color-scheme', value: scheme }] },
+    sessionId,
+  )
+}
 
 const problems = []
 for (const shot of shots) {

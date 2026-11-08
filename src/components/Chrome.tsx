@@ -1,5 +1,6 @@
 ﻿import { SITE } from '../content'
 import { SECTION_META, SECTION_ORDER, type SectionId } from '../core/poses'
+import type { ThemeName } from '../core/painter'
 
 export function SoundButton({
   soundOn,
@@ -28,12 +29,39 @@ export function SoundButton({
   )
 }
 
+export function ThemeButton({
+  theme,
+  onToggleTheme,
+}: {
+  theme: ThemeName
+  onToggleTheme: () => void
+}) {
+  const dark = theme === 'dark'
+  return (
+    <button
+      type="button"
+      className={`sound theme${dark ? ' is-on' : ''}`}
+      onClick={onToggleTheme}
+      aria-pressed={dark}
+      aria-label={`切换深浅色，当前${dark ? '深色' : '浅色'}`}
+      title={`当前${dark ? '深色' : '浅色'}，点击切换`}
+    >
+      <span className="theme__glyph" aria-hidden="true" />
+      {dark ? 'DARK' : 'LIGHT'}
+    </button>
+  )
+}
+
 export function Masthead({
   soundOn,
   onToggleSound,
+  theme,
+  onToggleTheme,
 }: {
   soundOn: boolean
   onToggleSound: () => void
+  theme: ThemeName
+  onToggleTheme: () => void
 }) {
   return (
     <header className="masthead">
@@ -41,13 +69,10 @@ export function Masthead({
         <b>{SITE.latin}</b>
         <span className="masthead__cjk">{SITE.name}</span>
       </div>
-      <div className="masthead__meta">
-        <span>
-          INDEX <b>00—05</b>
-        </span>
-        <span>2019—2026</span>
+      <div className="masthead__tools">
+        <ThemeButton theme={theme} onToggleTheme={onToggleTheme} />
+        <SoundButton soundOn={soundOn} onToggleSound={onToggleSound} className="sound--masthead" />
       </div>
-      <SoundButton soundOn={soundOn} onToggleSound={onToggleSound} className="sound--masthead" />
     </header>
   )
 }

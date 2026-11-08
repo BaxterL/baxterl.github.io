@@ -5,10 +5,17 @@ import { FlipField, type FlipHandle } from './components/FlipField'
 import { SectionView } from './components/Sections'
 import { SECTION_ORDER, type SectionId } from './core/poses'
 import { PosterEngine } from './core/engine'
-import type { Gesture } from './core/painter'
+import type { Gesture, ThemeName } from './core/painter'
 import { SoundKit } from './core/sound'
 
 const hashFor = (s: SectionId) => (s === 'home' ? '#/' : `#/${s}`)
+
+const THEME_KEY = 'baxterl-theme'
+const themeOf = (): ThemeName => {
+  const t = document.documentElement.dataset.theme
+  if (t === 'dark' || t === 'light') return t
+  return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
+}
 
 /** five mechanical verbs; the flip wall is one of them */
 type Verb = Gesture | 'flip'
@@ -27,6 +34,7 @@ export default function App() {
   const [book, setBook] = useState(initial.current.book)
   const [entering, setEntering] = useState(false)
   const [autoPlay, setAutoPlay] = useState(false)
+  const [theme, setTheme] = useState<ThemeName>(themeOf)
 
   const kitRef = useRef<SoundKit | null>(null)
   const [soundOn] = useState(() => {
@@ -42,6 +50,7 @@ export default function App() {
   const busyRef = useRef(false)
   const autoRef = useRef(false)
   const enterTimer = useRef(0)
+  const themeRef = useRef(theme)
   const posterRef = useRef<HTMLCanvasElement>(null)
   const curtainRef = useRef<HTMLCanvasElement>(null)
   const gestureRef = useRef(0)
@@ -55,6 +64,7 @@ export default function App() {
     const engine = new PosterEngine({ sound: (cue, gain) => kitRef.current?.play(cue, gain) })
     engineRef.current = engine
     if (posterRef.current && curtainRef.current) engine.attach(posterRef.current, curtainRef.current)
+    engine.setTheme(themeRef.current)
 
     const onResize = () => engine.resize()
     const onPointer = (e: PointerEvent) => {
@@ -129,6 +139,46 @@ export default function App() {
     kit.setEnabled(next)
     setSoundEnabled(next)
   }, [])
+
+  /* ------------------------------------------------------------------ theme */
+  const applyTheme = useCallback((next: ThemeName, persist = false) => {
+    const root = document.documentElement
+    themeRef.current = next
+    root.dataset.theme = next
+    root.style.colorScheme = next
+    if (persist) {
+      try {
+        localStorage.setItem(THEME_KEY, next)
+      } catch {
+        /* private mode: keep the toggle for this session */
+      }
+    }
+    setTheme(next)
+    engineRef.current?.setTheme(next)
+    document
+      .querySelector('meta[name="theme-color"]')
+      ?.setAttribute('content', next === 'dark' ? '#131020' : '#F2F1F6')
+  }, [])
+
+  const toggleTheme = useCallback(() => {
+    applyTheme(themeRef.current === 'dark' ? 'light' : 'dark', true)
+  }, [applyTheme])
+
+  // no stored choice: follow the system when it flips while the page is open
+  useEffect(() => {
+    applyTheme(themeRef.current)
+    const mq = window.matchMedia('(prefers-color-scheme: dark)')
+    const onChange = () => {
+      try {
+        if (localStorage.getItem(THEME_KEY)) return
+      } catch {
+        /* ignore */
+      }
+      applyTheme(mq.matches ? 'dark' : 'light')
+    }
+    mq.addEventListener('change', onChange)
+    return () => mq.removeEventListener('change', onChange)
+  }, [applyTheme])
 
   /* --------------------------------------------------------------- keyboard */
   useEffect(() => {
@@ -227,7 +277,12 @@ export default function App() {
       </div>
       <FlipField ref={flipRef} />
 
-      <Masthead soundOn={soundEnabled} onToggleSound={toggleSound} />
+      <Masthead
+        soundOn={soundEnabled}
+        onToggleSound={toggleSound}
+        theme={theme}
+        onToggleTheme={toggleTheme}
+      />
       <Nav current={section} go={navigate} onHover={() => kitRef.current?.play('tick', 0.5)} />
 
       <main className={`stage${entering ? ' is-entering' : ''}`} id="main">

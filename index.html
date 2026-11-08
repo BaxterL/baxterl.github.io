@@ -9,7 +9,20 @@
       content="凛冬初十 / BAXTERL 的个人索引：Minecraft 指令工具、网页动效与一些没用的东西。星图主题，单屏无滚动。"
     />
     <meta name="theme-color" content="#F2F1F6" />
-    <meta name="color-scheme" content="light" />
+    <meta name="color-scheme" content="light dark" />
+    <script>
+      (function () {
+        var stored = null
+        try {
+          stored = localStorage.getItem('baxterl-theme')
+        } catch (e) {}
+        var dark = stored ? stored === 'dark' : window.matchMedia('(prefers-color-scheme: dark)').matches
+        document.documentElement.dataset.theme = dark ? 'dark' : 'light'
+        document.documentElement.style.colorScheme = dark ? 'dark' : 'light'
+        var meta = document.querySelector('meta[name="theme-color"]')
+        if (meta) meta.setAttribute('content', dark ? '#131020' : '#F2F1F6')
+      })()
+    </script>
     <link rel="preload" href="/fonts/Saira.ttf" as="font" type="font/ttf" crossorigin />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <meta property="og:title" content="凛冬初十 · BAXTERL" />

@@ -1,6 +1,14 @@
 import { gsap } from 'gsap'
 import { METRICS, type Metrics } from './layout'
-import { drawActor, drawCurtain, drawGrid, type CurtainState, type Gesture } from './painter'
+import {
+  drawActor,
+  drawCurtain,
+  drawGrid,
+  setPalette,
+  type CurtainState,
+  type Gesture,
+  type ThemeName,
+} from './painter'
 import { ACTORS, POSES, POSES_M, type ActorSpec, type Pose, type SectionId } from './poses'
 
 interface ActorState {
@@ -39,6 +47,7 @@ export class PosterEngine {
   private introTl: gsap.core.Timeline | null = null
   private sound: (cue: Cue, gain?: number) => void
   private reduce: boolean
+  private clock0 = 0
 
   constructor(opts: { sound?: (cue: Cue, gain?: number) => void } = {}) {
     this.sound = opts.sound ?? (() => {})
@@ -53,8 +62,15 @@ export class PosterEngine {
     this.curtainEl = curtain
     this.pctx = poster.getContext('2d')
     this.cctx = curtain.getContext('2d')
+    this.clock0 = performance.now()
     this.resize()
     this.start()
+  }
+
+  /** Palette for the chart; the paper underneath is handled by CSS. */
+  setTheme(theme: ThemeName) {
+    setPalette(theme)
+    if (this.reduce) this.render()
   }
 
   /** One of the mechanical plates: close, then peel. */
@@ -159,9 +175,10 @@ export class PosterEngine {
       drawCurtain(this.cctx, this.mt, this.curtain)
     }
     drawGrid(ctx, this.mt, this.grid.v)
+    const spin = this.reduce ? 0 : ((performance.now() - this.clock0) / 1000) * 0.08
     for (const i of this.order) {
       const { spec, pose, asm } = this.actors[i]
-      drawActor(ctx, this.mt, spec, pose, { asm })
+      drawActor(ctx, this.mt, spec, pose, { asm, spin })
     }
   }
 
