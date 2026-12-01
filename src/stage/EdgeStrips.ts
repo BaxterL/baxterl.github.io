@@ -79,10 +79,9 @@ export class EdgeStrips {
     this.render()
   }
 
-  /** 条带占一整条 31px 的带子，落在页面最外侧的留白里 */
   private measure() {
-    this.topY = 8
-    this.bottomInset = 20
+    this.topY = this.isMobile ? 8 : 10
+    this.bottomInset = 10
   }
 
   private loop = (now: number) => {
@@ -107,6 +106,7 @@ export class EdgeStrips {
       reducedMotion: this.reduced,
       topY: this.topY,
       bottomInset: this.bottomInset,
+      showBottom: this.width > 1024,
     })
   }
 }

@@ -10,7 +10,7 @@ import {
   type Gesture,
   type ThemeName,
 } from './painter'
-import { ACTORS, POSES, POSES_M, type ActorSpec, type Pose, type SectionId } from './poses'
+import { ACTORS, POSES, POSES_M, SECTION_META, type ActorSpec, type Pose, type SectionId } from './poses'
 import { HANDOFF_END, HANDOFF_START, REVEAL_AT } from '../stage/StageEngine'
 
 interface ActorState {
@@ -55,12 +55,18 @@ export class PosterEngine {
   private raf = 0
   private running = false
   private grid = { v: 0 }
+  private detail = { v: 0 }
   private morphTl: gsap.core.Timeline | null = null
   private introTl: gsap.core.Timeline | null = null
   private sound: (cue: Cue, gain?: number) => void
   private reduce: boolean
   private clock0 = 0
+  private lastTick = performance.now()
   private spinOverride: number | null = null
+  private targetPx = 0
+  private targetPy = 0
+  private ptrX = 0
+  private ptrY = 0
 
   constructor(opts: { sound?: (cue: Cue, gain?: number) => void } = {}) {
     this.sound = opts.sound ?? (() => {})
@@ -158,20 +164,30 @@ export class PosterEngine {
 
   private hideAll() {
     this.grid.v = 0
+    this.detail.v = 0
     this.actors.forEach((a) => {
       a.pose.a = 0
       a.asm = 1
     })
   }
 
-  /** Kept for the pointer listener; the star chart itself never moves. */
-  setPointer(_nx: number, _ny: number) {}
+  /** Subtle differential Z-layer optical parallax across the astrolabe rings. */
+  setPointer(nx: number, ny: number) {
+    this.targetPx = Math.max(-1, Math.min(1, nx))
+    this.targetPy = Math.max(-1, Math.min(1, ny))
+  }
 
   start() {
     if (this.running) return
     this.running = true
-    const tick = () => {
+    this.lastTick = performance.now()
+    const tick = (now: number) => {
       if (!this.running) return
+      const dt = Math.min(0.05, Math.max(0.001, (now - this.lastTick) / 1000))
+      this.lastTick = now
+      const k = 1 - Math.exp(-5.5 * dt)
+      this.ptrX += (this.targetPx - this.ptrX) * k
+      this.ptrY += (this.targetPy - this.ptrY) * k
       this.render()
       this.raf = requestAnimationFrame(tick)
     }
@@ -199,17 +215,29 @@ export class PosterEngine {
       : this.spinOverride !== null
         ? this.spinOverride
         : Math.max(0, (performance.now() - this.clock0) / 1000)
+    const meta = SECTION_META[this.current]
+    const tag = `${meta.num} // ${meta.en}`
+    const pGain = this.reduce ? 0 : this.detail.v
     drawSky(ctx, this.mt, this.grid.v, spin)
     drawGrid(ctx, this.mt, this.grid.v)
     for (const i of this.order) {
       const { spec, pose, asm } = this.actors[i]
-      drawActor(ctx, this.mt, spec, pose, { asm, spin })
+      drawActor(ctx, this.mt, spec, pose, {
+        asm,
+        spin,
+        detail: this.detail.v,
+        px: this.ptrX * pGain,
+        py: this.ptrY * pGain,
+        tag,
+      })
     }
   }
 
   private buildDockedTimeline(start: SectionId, paused: boolean): gsap.core.Timeline {
     const tl = gsap.timeline({ paused })
     tl.fromTo(this.grid, { v: 0 }, { v: 1, duration: 0.65, ease: 'power2.out' }, 0.44)
+    // Auxiliary sculptural wings (3D gimbals, sightlines, azimuth readout, vernier bar) unfurl cleanly right after lock-in
+    tl.fromTo(this.detail, { v: 0 }, { v: 1, duration: 0.58, ease: 'power2.out' }, HANDOFF_DELAY + 0.16)
 
     let secIdx = 0
     this.actors.forEach((actor) => {
@@ -252,6 +280,7 @@ export class PosterEngine {
     if (opts.instant || this.reduce) {
       this.clock0 = performance.now()
       this.grid.v = 1
+      this.detail.v = 1
       this.actors.forEach((a) => (a.asm = 1))
       this.snapTo(start)
       return Promise.resolve()
@@ -269,6 +298,7 @@ export class PosterEngine {
     const tl = gsap.timeline()
     this.introTl = tl
     tl.fromTo(this.grid, { v: 0 }, { v: 1, duration: 0.55, ease: 'power2.out' }, 0)
+    tl.fromTo(this.detail, { v: 0 }, { v: 1, duration: 0.55, ease: 'power2.out' }, 0.1)
     this.actors.forEach((actor, i) => {
       const { spec, pose } = actor
       const target = this.poseOf(start, spec.id)
@@ -313,6 +343,7 @@ export class PosterEngine {
     this.introTl = null
     this.spinOverride = null
     this.grid.v = 1
+    this.detail.v = 1
     this.actors.forEach((a) => (a.asm = 1))
     this.snapTo(this.current)
   }
@@ -348,6 +379,7 @@ export class PosterEngine {
     this.morphTl?.kill()
     this.curtainTl?.kill()
     gsap.killTweensOf(this.grid)
+    gsap.killTweensOf(this.detail)
     this.actors.forEach((actor) => {
       gsap.killTweensOf(actor.pose)
       gsap.killTweensOf(actor)

@@ -6,12 +6,12 @@ import {
   FRIENDS,
   INTERESTS,
   LINKS,
-  PERIODS,
   PHASES,
   REPO_DESC,
   SITE,
   STACK,
   WORK,
+  type Phase,
 } from '../content'
 import { LANG_MIX, REPOS } from '../data/repos'
 import type { SectionId } from '../core/poses'
@@ -101,71 +101,89 @@ const SHORT_PERIOD: Record<string, string> = {
   '2019—2020': '19–20',
 }
 
-function Work({ go }: { go: (s: SectionId) => void }) {
-  const [selected, setSelected] = useState<'featured' | string>('featured')
+type WorkFilter = 'all' | 'pick' | Phase
 
-  const featured = useMemo(() => WORK.filter((w) => w.pick).reverse(), [])
-  const items = useMemo(
-    () => (selected === 'featured' ? featured : WORK.filter((w) => w.period === selected)),
-    [selected, featured],
+const WORK_FILTERS: Array<{ id: WorkFilter; label: string }> = [
+  { id: 'all', label: '全部' },
+  { id: 'pick', label: '精选' },
+  { id: 'ai', label: 'AI' },
+  { id: 'solo', label: '独立' },
+  { id: 'tool', label: '工具' },
+  { id: 'mc', label: 'MC' },
+]
+
+function Work({ go }: { go: (s: SectionId) => void }) {
+  const ordered = useMemo(() => [...WORK].reverse(), [])
+  const [filter, setFilter] = useState<WorkFilter>('all')
+  const [activeId, setActiveId] = useState<string>(ordered[0]?.id ?? '')
+
+  const list = useMemo(() => {
+    if (filter === 'all') return ordered
+    if (filter === 'pick') return ordered.filter((w) => w.pick)
+    return ordered.filter((w) => w.phase === filter)
+  }, [filter, ordered])
+
+  const activeIndex = Math.max(
+    0,
+    list.findIndex((w) => w.id === activeId),
   )
+  const current = list[activeIndex] ?? list[0]
+
+  const countFor = (f: WorkFilter) => {
+    if (f === 'all') return ordered.length
+    if (f === 'pick') return ordered.filter((w) => w.pick).length
+    return ordered.filter((w) => w.phase === f).length
+  }
 
   return (
     <>
       <Head meta="01" kicker="WORK │ 2019 — 2026" />
-      <Title zh="一路做过来" />
-
-      <div className="work-axis reveal" style={r(2)} role="tablist" aria-label="年份筛选">
-        <button
-          type="button"
-          role="tab"
-          aria-selected={selected === 'featured'}
-          className={`work-axis__stop work-axis__stop--pick${
-            selected === 'featured' ? ' is-active' : ''
-          }`}
-          onClick={() => setSelected('featured')}
-        >
-          <span className="work-axis__node" aria-hidden="true" />
-          <span className="work-axis__label">精选</span>
-          <span className="work-axis__count">{String(featured.length).padStart(2, '0')}</span>
-        </button>
-        {PERIODS.map((period) => {
-          const count = WORK.filter((w) => w.period === period).length
-          const hasPick = WORK.some((w) => w.period === period && w.pick)
-          const active = selected === period
-          return (
-            <button
-              key={period}
-              type="button"
-              role="tab"
-              aria-selected={active}
-              className={`work-axis__stop${active ? ' is-active' : ''}${
-                hasPick ? ' has-pick' : ''
-              }`}
-              onClick={() => setSelected(period)}
-            >
-              <span className="work-axis__node" aria-hidden="true" />
-              <span className="work-axis__label">{SHORT_PERIOD[period] ?? period}</span>
-              <span className="work-axis__count">{String(count).padStart(2, '0')}</span>
-            </button>
-          )
-        })}
+      <div className="work-top reveal" style={r(1)}>
+        <Title zh="一路做过来" />
+        <div className="work-filters" role="tablist" aria-label="类型筛选">
+          {WORK_FILTERS.map((f) => {
+            const on = filter === f.id
+            return (
+              <button
+                key={f.id}
+                type="button"
+                role="tab"
+                aria-selected={on}
+                className={`work-filter${on ? ' is-on' : ''}${f.id === 'pick' ? ' is-pick' : ''}`}
+                onClick={() => {
+                  setFilter(f.id)
+                  const nextList =
+                    f.id === 'all'
+                      ? ordered
+                      : f.id === 'pick'
+                        ? ordered.filter((w) => w.pick)
+                        : ordered.filter((w) => w.phase === f.id)
+                  if (nextList[0] && !nextList.some((w) => w.id === activeId)) {
+                    setActiveId(nextList[0].id)
+                  }
+                }}
+              >
+                {f.id === 'pick' && <i className="work-filter__star" aria-hidden="true" />}
+                {f.label}
+                <b>{String(countFor(f.id)).padStart(2, '0')}</b>
+              </button>
+            )
+          })}
+        </div>
       </div>
 
-      <div
-        key={selected}
-        className="work-grid reveal"
-        data-count={items.length}
-        style={r(3)}
-        role="tabpanel"
-      >
-        {items.map((w, idx) => {
-          const Tag = w.href ? 'a' : 'article'
+      <div className="work-ledger reveal" style={r(2)} role="list" aria-label="全部作品目录">
+        {list.map((w, idx) => {
+          const prev = list[idx - 1]
+          const showPeriod = !prev || prev.period !== w.period
+          const hot = current?.id === w.id
+          const Tag = w.href ? 'a' : 'button'
           return (
             <Tag
               key={w.id}
-              className={`work-card${w.href ? ' is-link' : ''}${w.pick ? ' is-pick' : ''}`}
-              style={{ '--ci': idx } as CSSProperties}
+              className={`work-row${hot ? ' is-hot' : ''}${showPeriod ? ' is-group-start' : ''}`}
+              onPointerEnter={() => setActiveId(w.id)}
+              onFocus={() => setActiveId(w.id)}
               {...(w.href
                 ? {
                     href: w.href,
@@ -173,31 +191,51 @@ function Work({ go }: { go: (s: SectionId) => void }) {
                       ? { target: '_blank', rel: 'noreferrer' }
                       : {}),
                   }
-                : {})}
+                : { type: 'button' as const, onClick: () => setActiveId(w.id) })}
             >
-              <div className="work-card__top">
-                <span className="work-card__meta">
-                  <b>{w.period}</b>
-                  <i>//</i>
-                  <span>{PHASES[w.phase].en}</span>
-                </span>
-                <span className="work-card__badges">
-                  {w.pick && <i className="work-card__star" aria-label="代表作" />}
-                  {w.href && <span className="work-card__arrow" aria-hidden="true">↗</span>}
-                </span>
-              </div>
-              <h2 className="work-card__title">{w.title}</h2>
-              <p className="work-card__sub">{w.sub}</p>
-              <p className="work-card__desc">{w.desc}</p>
+              <span className="work-row__year">
+                {showPeriod ? SHORT_PERIOD[w.period] ?? w.period : ''}
+              </span>
+              <span className="work-row__dot" aria-hidden="true" />
+              <span className="work-row__main">
+                <strong className="work-row__title">{w.title}</strong>
+                <span className="work-row__sub">{w.sub}</span>
+              </span>
+              <span className="work-row__right">
+                {w.pick && <i className="work-row__star" title="代表作" />}
+                <span className="work-row__phase">{PHASES[w.phase].en}</span>
+                {w.href && <span className="work-row__arrow" aria-hidden="true">↗</span>}
+              </span>
             </Tag>
           )
         })}
       </div>
 
-      <div className="section__foot reveal" style={r(4)}>
-        <button className="btn" onClick={() => go('repos')}>
-          全部仓库 <span className="btn__arrow">→</span>
-        </button>
+      <div className="work-bar reveal" style={r(3)} aria-live="polite">
+        <div className="work-bar__info">
+          <span className="work-bar__tag">
+            {current ? `${current.period} │ ${PHASES[current.phase].zh}` : '2019 — 2026'}
+          </span>
+          <span className="work-bar__desc">
+            {current ? current.desc : ''}
+          </span>
+        </div>
+        <div className="work-bar__actions">
+          {current?.href && (
+            <a
+              className="btn btn--solid"
+              href={current.href}
+              {...(current.href.startsWith('http')
+                ? { target: '_blank', rel: 'noreferrer' }
+                : {})}
+            >
+              打开 <span className="btn__arrow">↗</span>
+            </a>
+          )}
+          <button type="button" className="btn" onClick={() => go('repos')}>
+            全部仓库 <span className="btn__arrow">→</span>
+          </button>
+        </div>
       </div>
     </>
   )
@@ -371,7 +409,7 @@ function TerminalScreen() {
             baxterl
           </p>
           <p className="final__sub reveal" style={r(3)}>
-            写代码、做视觉、偶尔做模组。这台机器上还剩 24 个公开仓库。
+            写代码、做视觉、偶尔做模组。这台机器上还剩 {REPOS.length} 个公开仓库。
           </p>
           <TerminalView />
         </div>

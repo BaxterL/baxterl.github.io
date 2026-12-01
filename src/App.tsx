@@ -1,6 +1,6 @@
 ﻿import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
 import { Book } from './components/Book'
-import { Masthead, Nav, Rail } from './components/Chrome'
+import { BottomStripDock, Nav, TopStripDock } from './components/Chrome'
 import { FlipField, type FlipHandle } from './components/FlipField'
 import { SectionView } from './components/Sections'
 import { SECTION_ORDER, type SectionId } from './core/poses'
@@ -382,7 +382,7 @@ export default function App() {
       </div>
       <FlipField ref={flipRef} />
 
-      <Masthead
+      <TopStripDock
         soundOn={soundEnabled}
         onToggleSound={toggleSound}
         theme={theme}
@@ -395,7 +395,7 @@ export default function App() {
         <SectionView section={section} go={navigate} />
       </main>
 
-      <Rail
+      <BottomStripDock
         soundOn={soundEnabled}
         onToggleSound={toggleSound}
         autoPlay={autoPlay}

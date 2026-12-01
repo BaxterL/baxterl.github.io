@@ -193,20 +193,22 @@ export const STACK: StackGroup[] = [
 
 export const FACTS: Array<{ k: string; v: string }> = [
   { k: '起点', v: '2019 │ Minecraft' },
-  { k: '公开仓库', v: '24 个' },
+  { k: '公开仓库', v: '26 个' },
   { k: '位置', v: '重庆' },
   { k: '状态', v: '独立开发中' },
 ]
 
 /** 仓库简介改写成技术视角（GitHub 上的原文见仓库页 title）。 */
 export const REPO_DESC: Record<string, string> = {
+  homepage: 'tenflake.cn 动效主页：真 3D 透视投影开场与机械光圈舞台',
+  'dsh-xhs-search': 'DeepSeek Harness 插件：CDP 驱动的小红书检索与内容读取工具',
   'maison-des-mots': 'React 19 + Vite + GSAP 的纯前端拼贴风写作站，纸感与转场都是手写的',
   'maison-des-mots-skill': 'SKILL.md 形态的视觉规范：把项目的艺术方向抽成可复用提示词',
   'dsh-code-taste': 'DeepSeek Harness 插件：偏好蒸馏 + 会话前缀注入，规则是可直接编辑的 markdown',
   'childcare-agent': 'TypeScript 知识问答：RAG 检索 + 出处标注，面向托育政策与指南',
   joinus: '单页 HTML 活动页，没有构建工具的静态实现',
   campus_food: '校园外卖的后端逻辑：PostgreSQL + PLpgSQL 存储过程',
-  'baxterl.github.io': '本仓库：React + TS + GSAP，双 canvas 海报与翻片转场',
+  'baxterl.github.io': '本仓库：React + TS + GSAP，3D 机械开场与建构主义星盘引擎',
   'ai-daily-brief': 'Python 多 Agent 流水线，4 个 LLM 并行汇总每日信息',
   lightjump: 'GDScript 平台跳跃原型，Godot 期末作业',
   NeonStriker: 'Go 写的小游戏原型与规则服务',
@@ -239,7 +241,7 @@ export const LINKS: LinkItem[] = [
   {
     num: 'L.01',
     label: 'GitHub',
-    note: '@BaxterL · 24 个公开仓库',
+    note: '@BaxterL · 26 个公开仓库',
     href: SITE.github,
     go: 'GITHUB',
     external: true,
@@ -247,13 +249,6 @@ export const LINKS: LinkItem[] = [
   { num: 'L.02', label: '个人网站', note: 'tenflake.cn', href: SITE.site, go: 'VISIT', external: true },
   {
     num: 'L.03',
-    label: '主页 · 二级页面',
-    note: 'tenflake.cn 动效版 · 同一份代码',
-    href: '/showcase/',
-    go: 'OPEN',
-  },
-  {
-    num: 'L.04',
     label: 'B 站空间',
     note: '命令教程 · 已停更',
     href: SITE.bilibili,
@@ -261,14 +256,14 @@ export const LINKS: LinkItem[] = [
     external: true,
   },
   {
-    num: 'L.05',
+    num: 'L.04',
     label: '邮箱',
     note: '2954839300@qq.com',
     href: 'mailto:2954839300@qq.com',
     go: 'MAIL',
   },
   {
-    num: 'L.06',
+    num: 'L.05',
     label: '旧站 · 命令宝典',
     note: 'legacy/v1 已封存 · 旧站收录的指令资料',
     href: '#/book',
@@ -301,12 +296,12 @@ export const TERMINAL: TermLine[] = [
   { cmd: 'ls ~/ctf', out: ['crypto/  misc/  pwn/  rev/  web/'] },
   { cmd: 'cat ~/.stack', out: ['js python java kotlin c++ mcfunction'] },
   { cmd: 'cat ~/.contact', out: ['mail 2954839300@qq.com'] },
-  { cmd: 'uptime', out: ['6 years · 24 public repos · UTC+8'] },
+  { cmd: 'uptime', out: ['6 years · 26 public repos · UTC+8'] },
 ]
 
 export const FINAL = {
   node: 'TENFLAKE-01',
-  build: '2026.10',
+  build: '2026.12',
   status: 'OPEN',
   system: 'kali-rolling',
   signal: ['WEB', 'MC', 'AI'],

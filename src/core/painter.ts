@@ -491,49 +491,9 @@ export function drawSky(ctx: CanvasRenderingContext2D, mt: Metrics, p: number, s
 
 /* ------------------------------------------------------------------ grid */
 
-/** The chart frame: a few hairlines over the poster zone, star-marked. */
-export function drawGrid(ctx: CanvasRenderingContext2D, mt: Metrics, p: number) {
-  if (p <= 0) return
-  const e = io2(clamp(p))
-  const { w, h } = mt
-  const x0 = w * 0.585
-  const x1 = w * 0.805
-  const y0 = h * 0.13
-  const y1 = h * 0.87
-  const cy = (y0 + y1) / 2
-  const cx = (x0 + x1) / 2
-
-  ctx.save()
-  ctx.lineWidth = 1
-
-  ctx.strokeStyle = `rgba(${ORBIT_RGB},${0.16 * e})`
-  ctx.beginPath()
-  ;[0.28, 0.52, 0.76].forEach((k) => {
-    const x = Math.round(x0 + (x1 - x0) * k) + 0.5
-    const half = ((y1 - y0) / 2) * e
-    ctx.moveTo(x, cy - half)
-    ctx.lineTo(x, cy + half)
-  })
-  ;[0.32, 0.72].forEach((k) => {
-    const y = Math.round(y0 + (y1 - y0) * k) + 0.5
-    const half = ((x1 - x0) / 2) * e
-    ctx.moveTo(cx - half, y)
-    ctx.lineTo(cx + half, y)
-  })
-  ctx.stroke()
-
-  // lead lines end in a four-point star, never a crosshair
-  drawStar(ctx, x0 + (x1 - x0) * 0.76, y0 + (y1 - y0) * 0.32, 6.5, 'ink', 0.62 * e)
-  drawStar(ctx, x0 + (x1 - x0) * 0.28, y0 + (y1 - y0) * 0.72, 5, 'ink', 0.46 * e)
-  drawStar(ctx, x0 + (x1 - x0) * 0.52, y0 + (y1 - y0) * 0.32, 3.2, 'orbit', 0.7 * e)
-  drawStar(ctx, x0 + (x1 - x0) * 0.76, y0 + (y1 - y0) * 0.72, 3.6, 'orbit', 0.55 * e)
-
-  ctx.strokeStyle = `rgba(${INK_RGB},${0.14 * e})`
-  ctx.beginPath()
-  ctx.moveTo(mt.mx, h - mt.my)
-  ctx.lineTo(w - mt.mx, h - mt.my)
-  ctx.stroke()
-  ctx.restore()
+/** Subtle full-viewport archival horizon frame (no misaligned lines crossing the astrolabe). */
+export function drawGrid(_ctx: CanvasRenderingContext2D, _mt: Metrics, _p: number) {
+  // All architectural sightlines now radiate cleanly from the astrolabe's own mathematical center.
 }
 
 /* ---------------------------------------------------------------- actors */
@@ -582,19 +542,36 @@ export interface DrawActorOptions {
   asm?: number
   /** elapsed seconds on the chart clock (absolute, so angles never jump); 0 = static */
   spin?: number
+  /** 0 -> 1 progressive unfurl of auxiliary sculptural wings (gimbals, sightlines, telemetry) */
+  detail?: number
+  /** damped normalized pointer (-1..1) for subtle Z-layer optical parallax */
+  px?: number
+  py?: number
+  /** active section tag for integrated telemetry readout */
+  tag?: string
 }
 
 /** Layered astrolabe: seconds per full turn. Negative = counter-clockwise. */
 const ORBIT_PERIOD = {
-  outer: 150, // dashed outer ring + measured ticks
-  inner: -90, // inner rings
-  minor: -120, // the two small stars
+  outer: 150, // vernier chronometer bezel
+  inner: -90, // inner accent ring
+  minor: -120, // orbital precession
 } as const
 
 const TAU = Math.PI * 2
 const turn = (spin: number, period: number) => (TAU * spin) / period
 
-function drawShape(ctx: CanvasRenderingContext2D, m: number, spec: ActorSpec, asm: number, spin = 0) {
+function drawShape(
+  ctx: CanvasRenderingContext2D,
+  m: number,
+  spec: ActorSpec,
+  asm: number,
+  spin = 0,
+  detail = 1,
+  px = 0,
+  py = 0,
+  tag = '00 // INDEX',
+) {
   switch (spec.shape) {
       case 'star': {
         ctx.fillStyle = INK_COLOR[spec.ink]
@@ -610,15 +587,149 @@ function drawShape(ctx: CanvasRenderingContext2D, m: number, spec: ActorSpec, as
         const base = ctx.globalAlpha
         const outer = turn(spin, ORBIT_PERIOD.outer)
         const inner = turn(spin, ORBIT_PERIOD.inner)
-        const minor = turn(spin, ORBIT_PERIOD.minor)
+        const det = io2(clamp(detail))
 
         if (rich) {
           const rLimb = m * 0.62
           const rSat = m * 0.5
           const rInner = m * 0.34
+          const large = rLimb > 110
 
-          // Inner accent dashed ring (matches docked stageAperture rInnerDash)
+          // 0. Centered architectural sightlines & whisper outer halo (unfurl cleanly post-dock)
+          if (det > 0.01 && large) {
+            ctx.save()
+            ctx.translate(-px * 4, -py * 4)
+            const axisFar = rLimb * 1.46
+            const axisNear = rLimb + 46
+
+            ctx.strokeStyle = `rgba(${INK_RGB},${0.09 * det})`
+            ctx.lineWidth = 1
+            ctx.beginPath()
+            // Horizontal & vertical extension sightlines strictly aligned to instrument origin
+            ctx.moveTo(-axisFar, 0)
+            ctx.lineTo(-axisNear, 0)
+            ctx.moveTo(axisNear, 0)
+            ctx.lineTo(axisFar, 0)
+            ctx.moveTo(0, -axisFar)
+            ctx.lineTo(0, -axisNear)
+            ctx.moveTo(0, axisNear)
+            ctx.lineTo(0, axisFar)
+            ctx.stroke()
+
+            // Subtle 45° diagonal alignment hairlines outside bezel
+            const d0 = rLimb + 14
+            const d1 = rLimb * 1.24
+            ctx.strokeStyle = `rgba(${ORBIT_RGB},${0.12 * det})`
+            ctx.setLineDash([2, 6])
+            ctx.beginPath()
+            for (let k = 0; k < 4; k++) {
+              const a = Math.PI / 4 + (k * Math.PI) / 2
+              ctx.moveTo(Math.cos(a) * d0, Math.sin(a) * d0)
+              ctx.lineTo(Math.cos(a) * d1, Math.sin(a) * d1)
+            }
+            ctx.stroke()
+
+            // Expansive whisper outer halo orbit
+            ctx.strokeStyle = `rgba(${INK_RGB},${0.14 * det})`
+            ctx.setLineDash([2, 10])
+            ctx.beginPath()
+            ctx.arc(0, 0, rLimb * 1.24, 0, TAU)
+            ctx.stroke()
+            ctx.setLineDash([])
+
+            // Precision curved azimuth sector bracket (upper-left arc) + live degree tag
+            const secR = rLimb + 16
+            const secA0 = Math.PI * 0.94
+            const secA1 = Math.PI * 1.34
+            ctx.strokeStyle = `rgba(${ORBIT_RGB},${0.52 * det})`
+            ctx.lineWidth = 1.5
+            ctx.beginPath()
+            ctx.arc(0, 0, secR, secA0, secA1)
+            ctx.stroke()
+            // Chamfered end-caps on azimuth sector
+            ctx.lineWidth = 1
+            for (const ea of [secA0, secA1]) {
+              ctx.beginPath()
+              ctx.moveTo(Math.cos(ea) * (secR - 4), Math.sin(ea) * (secR - 4))
+              ctx.lineTo(Math.cos(ea) * (secR + 4), Math.sin(ea) * (secR + 4))
+              ctx.stroke()
+            }
+            // 45° leader to crisp azimuth readout
+            const la = Math.PI * 1.22
+            const lx0 = Math.cos(la) * (secR + 2)
+            const ly0 = Math.sin(la) * (secR + 2)
+            const lx1 = lx0 - 14
+            const ly1 = ly0 - 14
+            const lx2 = lx1 - 32
+            ctx.strokeStyle = `rgba(${INK_RGB},${0.26 * det})`
+            ctx.beginPath()
+            ctx.moveTo(lx0, ly0)
+            ctx.lineTo(lx1, ly1)
+            ctx.lineTo(lx2, ly1)
+            ctx.stroke()
+            ctx.fillStyle = orbitInk
+            ctx.globalAlpha = base * 0.85 * det
+            ctx.fillRect(lx0 - 1.5, ly0 - 1.5, 3, 3)
+
+            const degLive = ((((outer * 180) / Math.PI) % 360) + 360) % 360
+            ctx.font = '500 9px "JetBrains Mono", "Cascadia Code", monospace'
+            ctx.fillStyle = `rgba(${INK_RGB},${0.54 * det})`
+            ctx.textAlign = 'right'
+            ctx.textBaseline = 'bottom'
+            ctx.fillText(`AZ ${degLive.toFixed(1).padStart(5, '0')}°`, lx1, ly1 - 4)
+            ctx.restore()
+          }
+
+          // 1. Dual 3D foreshortened gimbal ellipses (true sculptural depth, unfurl post-dock)
+          if (det > 0.01) {
+            ctx.save()
+            ctx.translate(px * 3, py * 3)
+            const gimbalA = -0.54 + Math.sin(spin * 0.14) * 0.04
+            const gimbalB = 1.02 - Math.cos(spin * 0.11) * 0.04
+            const gRx = m * 0.56
+            const gRy = m * 0.21
+
+            ctx.save()
+            ctx.rotate(gimbalA)
+            ctx.strokeStyle = thinInk
+            ctx.globalAlpha = base * 0.24 * det
+            ctx.lineWidth = 1
+            ctx.setLineDash([2, 6])
+            ctx.beginPath()
+            ctx.ellipse(0, 0, gRx, gRy, 0, 0, TAU)
+            ctx.stroke()
+            ctx.setLineDash([])
+            // Travelling orbital beacon on gimbal A
+            const pA = turn(spin, 42)
+            ctx.fillStyle = orbitInk
+            ctx.globalAlpha = base * 0.86 * det
+            ctx.beginPath()
+            ctx.arc(Math.cos(pA) * gRx, Math.sin(pA) * gRy, 2.3, 0, TAU)
+            ctx.fill()
+            ctx.restore()
+
+            ctx.save()
+            ctx.rotate(gimbalB)
+            ctx.strokeStyle = orbitInk
+            ctx.globalAlpha = base * 0.2 * det
+            ctx.lineWidth = 1
+            ctx.beginPath()
+            ctx.ellipse(0, 0, gRx * 0.92, gRy * 0.88, 0, 0, TAU)
+            ctx.stroke()
+            // Travelling orbital beacon on gimbal B
+            const pB = turn(spin, -56) + 1.4
+            ctx.fillStyle = ink
+            ctx.globalAlpha = base * 0.72 * det
+            ctx.beginPath()
+            ctx.arc(Math.cos(pB) * gRx * 0.92, Math.sin(pB) * gRy * 0.88, 2.0, 0, TAU)
+            ctx.fill()
+            ctx.restore()
+            ctx.restore()
+          }
+
+          // 2. Inner accent dashed ring (matches docked stageAperture rInnerDash)
           ctx.save()
+          ctx.translate(px * 4, py * 4)
           ctx.rotate(inner)
           ctx.strokeStyle = orbitInk
           ctx.globalAlpha = base * 0.56
@@ -629,32 +740,43 @@ function drawShape(ctx: CanvasRenderingContext2D, m: number, spec: ActorSpec, as
           ctx.stroke()
           ctx.restore()
 
-          // Outer vernier graduated limb + dashed satellite orbit (matches stageAperture Outer Layer 1:1)
+          // 3. Outer chronometer vernier bezel + 120 micro-graduations + 4 orbital satellites
           ctx.save()
           ctx.rotate(outer)
 
+          // Satellite dashed orbital ring (rSat = 0.50 * m)
           ctx.strokeStyle = ink
-          ctx.globalAlpha = base * 0.5
+          ctx.globalAlpha = base * 0.46
           ctx.lineWidth = 1
           ctx.setLineDash([4, 6])
           ctx.beginPath()
           ctx.arc(0, 0, rSat, 0, TAU)
           ctx.stroke()
 
+          // Double-hairline precision bezel (rLimb & subtle inner bevel)
           ctx.setLineDash([])
           ctx.strokeStyle = orbitInk
-          ctx.globalAlpha = base * 0.58
+          ctx.globalAlpha = base * 0.62
           ctx.beginPath()
           ctx.arc(0, 0, rLimb, 0, TAU)
           ctx.stroke()
 
-          // 72 vernier degree ticks
+          if (det > 0.01 && rLimb > 70) {
+            ctx.strokeStyle = `rgba(${INK_RGB},${0.16 * det})`
+            ctx.beginPath()
+            ctx.arc(0, 0, rLimb - 5, 0, TAU)
+            ctx.stroke()
+          }
+
+          // 120 precision chronometer graduations (72 primary + finer intermediate ticks)
           ctx.beginPath()
-          for (let i = 0; i < 72; i++) {
-            const ang = (i / 72) * TAU
-            const isCardinal = i % 18 === 0
-            const isMajor = i % 6 === 0
-            const len = isCardinal ? 11 : isMajor ? 7 : 3.5
+          const tickCount = rLimb > 90 ? 120 : 72
+          for (let i = 0; i < tickCount; i++) {
+            const ang = (i / tickCount) * TAU
+            const isCardinal = i % (tickCount / 4) === 0
+            const isMajor = i % (tickCount / 12) === 0
+            const isMid = tickCount === 120 && i % 5 === 0
+            const len = isCardinal ? 11 : isMajor ? 7 : isMid ? 4.5 : 2.2
             ctx.moveTo(Math.cos(ang) * rLimb, Math.sin(ang) * rLimb)
             ctx.lineTo(Math.cos(ang) * (rLimb + len), Math.sin(ang) * (rLimb + len))
           }
@@ -662,11 +784,11 @@ function drawShape(ctx: CanvasRenderingContext2D, m: number, spec: ActorSpec, as
           ctx.globalAlpha = base * 0.42
           ctx.stroke()
 
-          // Cardinal degree readouts (000° / 090° / 180° / 270°)
+          // Cardinal degree markers (000° / 090° / 180° / 270°) + 000° index chevron
           if (rLimb > 96) {
             ctx.font = '500 9px "JetBrains Mono", "Cascadia Code", monospace'
             ctx.fillStyle = ink
-            ctx.globalAlpha = base * 0.46
+            ctx.globalAlpha = base * 0.48
             ctx.textAlign = 'center'
             ctx.textBaseline = 'middle'
             const degLabels = ['000°', '090°', '180°', '270°']
@@ -675,9 +797,18 @@ function drawShape(ctx: CanvasRenderingContext2D, m: number, spec: ActorSpec, as
               const lr = rLimb + 23
               ctx.fillText(degLabels[k], Math.cos(a) * lr, Math.sin(a) * lr)
             }
+            // Crisp triangular index pointer at 000°
+            ctx.fillStyle = orbitInk
+            ctx.globalAlpha = base * 0.9
+            ctx.beginPath()
+            ctx.moveTo(0, -(rLimb - 1))
+            ctx.lineTo(-3.2, -(rLimb - 7))
+            ctx.lineTo(3.2, -(rLimb - 7))
+            ctx.closePath()
+            ctx.fill()
           }
 
-          // 4 orbital satellite nodes riding rSat (identical to stageAperture)
+          // 4 orbital satellite nodes riding rSat (exact 1:1 continuation of stageAperture)
           const satRot = turn(spin, 110)
           for (let k = 0; k < 4; k++) {
             const a = satRot + (k * Math.PI) / 2
@@ -686,21 +817,30 @@ function drawShape(ctx: CanvasRenderingContext2D, m: number, spec: ActorSpec, as
             const isAccent = k % 2 === 0
 
             ctx.strokeStyle = isAccent ? orbitInk : ink
-            ctx.globalAlpha = base * (isAccent ? 0.55 : 0.42)
+            ctx.globalAlpha = base * (isAccent ? 0.56 : 0.42)
             ctx.lineWidth = 1
             ctx.beginPath()
             ctx.arc(sx, sy, 7.5, 0, TAU)
             ctx.stroke()
 
+            // Delicate radial tether hairlines linking satellite to bezel
+            if (det > 0.01 && large) {
+              ctx.globalAlpha = base * 0.22 * det
+              ctx.beginPath()
+              ctx.moveTo(Math.cos(a) * (rSat + 9), Math.sin(a) * (rSat + 9))
+              ctx.lineTo(Math.cos(a) * (rLimb - 6), Math.sin(a) * (rLimb - 6))
+              ctx.stroke()
+            }
+
             ctx.fillStyle = isAccent ? orbitInk : ink
-            ctx.globalAlpha = base * 0.92
+            ctx.globalAlpha = base * 0.94
             ctx.beginPath()
             ctx.arc(sx, sy, isAccent ? 3.0 : 2.5, 0, TAU)
             ctx.fill()
           }
           ctx.restore()
 
-          // Fixed horizon cardinal calibration ticks (unrotated, matching stageAperture)
+          // 4. Fixed horizon cardinal calibration ticks (unrotated, matching stageAperture)
           const calInner = rLimb + 26
           const calOuter = rLimb + 42
           ctx.strokeStyle = ink
@@ -717,52 +857,59 @@ function drawShape(ctx: CanvasRenderingContext2D, m: number, spec: ActorSpec, as
           ctx.lineTo(0, calOuter)
           ctx.stroke()
 
-          // Tilted reference ellipse, ultra-restrained celestial whisper
-          ctx.save()
-          ctx.rotate(-0.38)
-          ctx.strokeStyle = thinInk
-          ctx.globalAlpha = base * 0.22
-          ctx.setLineDash([2, 7])
-          ctx.beginPath()
-          ctx.ellipse(0, 0, m * 0.56, m * 0.24, 0, 0, TAU)
-          ctx.stroke()
-          ctx.setLineDash([])
-          ctx.restore()
-
-          // Pinned pole star + subtle travelling star on inner ring
-          drawStar(ctx, 0, -rLimb, 5.4, 'ink', 0.9)
-          ctx.save()
-          ctx.rotate(minor)
-          drawStar(ctx, m * 0.44, m * 0.44, 3.4, 'orbit', 0.68)
-          ctx.restore()
-        } else {
-          const rings = [0.22, 0.4, 0.58]
-          rings.forEach((r, i) => {
+          // 5. Integrated bottom-right micro-vernier telemetry wing (replaces dangling scaleA/constA)
+          if (det > 0.01 && large) {
             ctx.save()
-            if (i === 1) {
-              ctx.rotate(inner)
-              ctx.setLineDash([1, 5])
-            } else if (i === 2) {
-              ctx.rotate(outer)
-              ctx.setLineDash([2, 6])
-            }
-            ctx.strokeStyle = i === 1 ? orbitInk : thinInk
-            ctx.globalAlpha = base * (i === 0 ? 0.55 : 0.68)
+            ctx.translate(-px * 2, -py * 2)
+            const wa = Math.PI * 0.24
+            const wx0 = Math.cos(wa) * (rLimb + 8)
+            const wy0 = Math.sin(wa) * (rLimb + 8)
+            const wx1 = wx0 + 18
+            const wy1 = wy0 + 18
+            const barW = 92
+
+            ctx.strokeStyle = `rgba(${INK_RGB},${0.28 * det})`
             ctx.lineWidth = 1
             ctx.beginPath()
-            ctx.arc(0, 0, m * r, 0, TAU)
+            ctx.moveTo(wx0, wy0)
+            ctx.lineTo(wx1, wy1)
+            ctx.lineTo(wx1 + barW, wy1)
             ctx.stroke()
+
+            // Anchor pip on bezel
+            ctx.fillStyle = orbitInk
+            ctx.globalAlpha = base * 0.9 * det
+            ctx.fillRect(wx0 - 1.5, wy0 - 1.5, 3, 3)
+
+            // Fine graduated ticks along telemetry bar
+            ctx.beginPath()
+            for (let i = 0; i <= 16; i++) {
+              const tx = wx1 + (i / 16) * barW
+              const th = i % 4 === 0 ? 5.5 : 2.5
+              ctx.moveTo(tx, wy1)
+              ctx.lineTo(tx, wy1 - th)
+            }
+            ctx.strokeStyle = `rgba(${INK_RGB},${0.32 * det})`
+            ctx.stroke()
+
+            // Live gliding vernier phase cursor
+            const cursorFrac = 0.5 + 0.42 * Math.sin(spin * 0.55)
+            const cxBar = wx1 + cursorFrac * barW
+            ctx.strokeStyle = orbitInk
+            ctx.globalAlpha = base * 0.95 * det
+            ctx.lineWidth = 2
+            ctx.beginPath()
+            ctx.moveTo(cxBar - 8, wy1)
+            ctx.lineTo(cxBar + 8, wy1)
+            ctx.stroke()
+
+            ctx.font = '500 8.5px "JetBrains Mono", "Cascadia Code", monospace'
+            ctx.fillStyle = `rgba(${INK_RGB},${0.52 * det})`
+            ctx.textAlign = 'left'
+            ctx.textBaseline = 'top'
+            ctx.fillText(tag, wx1, wy1 + 5)
             ctx.restore()
-          })
-          ctx.setLineDash([])
-          ctx.save()
-          ctx.rotate(minor)
-          ctx.fillStyle = ink
-          ctx.globalAlpha = base * 0.5
-          ctx.beginPath()
-          ctx.arc(m * 0.5, 0, 2, 0, TAU)
-          ctx.fill()
-          ctx.restore()
+          }
         }
         break
       }
@@ -839,17 +986,19 @@ function drawShape(ctx: CanvasRenderingContext2D, m: number, spec: ActorSpec, as
         break
       }
       case 'field': {
-        // Unified constructivist mechanical core: direct continuation of stageAperture's inner/middle/core layers
+        // Unified constructivist mechanical core: direct continuation of stageAperture with Z-layer parallax
         const R = m * 0.88
         const base = ctx.globalAlpha
+        const det = io2(clamp(detail))
         const accentArcRot = turn(spin, -78)
         const monoArcRot = turn(spin, 108)
         const frameOuterRot = Math.PI / 4 + turn(spin, 180)
         const frameInnerRot = turn(spin, -140)
         const starRot = turn(spin, -220)
 
-        // Subtle architectural quadrant wash
+        // Subtle architectural lens wash
         ctx.save()
+        ctx.translate(px * 4, py * 4)
         ctx.rotate(frameOuterRot)
         for (let i = 0; i < 4; i++) {
           if (i % 2 === 1) continue
@@ -859,17 +1008,18 @@ function drawShape(ctx: CanvasRenderingContext2D, m: number, spec: ActorSpec, as
           ctx.moveTo(0, 0)
           ctx.arc(0, 0, R * 0.96, a0, a1)
           ctx.closePath()
-          ctx.globalAlpha = base * 0.032
+          ctx.globalAlpha = base * 0.036
           ctx.fillStyle = INK_COLOR.orbit
           ctx.fill()
         }
         ctx.restore()
 
-        // Outer segmented accent arc (4 segments, duty 0.42, lw 3.2) + dashed track
+        // Outer segmented accent arc (4 segments, duty 0.42, lw 3.2) + dashed track + end-pips
         ctx.save()
+        ctx.translate(px * 6, py * 6)
         ctx.rotate(accentArcRot)
         ctx.strokeStyle = INK_COLOR.orbit
-        ctx.globalAlpha = base * 0.85
+        ctx.globalAlpha = base * 0.86
         ctx.lineWidth = 3.2
         ctx.lineCap = 'butt'
         const spanA = TAU / 4
@@ -891,6 +1041,7 @@ function drawShape(ctx: CanvasRenderingContext2D, m: number, spec: ActorSpec, as
 
         // Inner segmented monochrome arc (6 segments, duty 0.46, lw 1.6)
         ctx.save()
+        ctx.translate(px * 7, py * 7)
         ctx.rotate(monoArcRot)
         ctx.strokeStyle = INK_COLOR.ink
         ctx.globalAlpha = base * 0.52
@@ -905,8 +1056,9 @@ function drawShape(ctx: CanvasRenderingContext2D, m: number, spec: ActorSpec, as
         }
         ctx.restore()
 
-        // Outer precision diamond frame + 4 accent registration pips
+        // Outer precision diamond frame + external chamfered L-brackets + accent pips
         ctx.save()
+        ctx.translate(px * 10, py * 10)
         ctx.rotate(frameOuterRot)
         const s1 = R * 1.12
         const h1 = s1 * 0.5
@@ -916,17 +1068,35 @@ function drawShape(ctx: CanvasRenderingContext2D, m: number, spec: ActorSpec, as
         ctx.strokeRect(-h1, -h1, s1, s1)
         if (s1 > 42) {
           ctx.fillStyle = INK_COLOR.orbit
-          ctx.globalAlpha = base * 0.9
+          ctx.globalAlpha = base * 0.92
           for (const sx of [-1, 1]) {
             for (const sy of [-1, 1]) {
               ctx.fillRect(sx * h1 - 1.5, sy * h1 - 1.5, 3, 3)
             }
           }
+          // Subtle external corner brackets (Arknights optical sight finish)
+          if (det > 0.01 && s1 > 80) {
+            const bOff = h1 + 6
+            const bArm = 9
+            ctx.strokeStyle = INK_COLOR.orbit
+            ctx.globalAlpha = base * 0.58 * det
+            ctx.lineWidth = 1.2
+            ctx.beginPath()
+            for (const sx of [-1, 1]) {
+              for (const sy of [-1, 1]) {
+                ctx.moveTo(sx * bOff, sy * (bOff - bArm))
+                ctx.lineTo(sx * bOff, sy * bOff)
+                ctx.lineTo(sx * (bOff - bArm), sy * bOff)
+              }
+            }
+            ctx.stroke()
+          }
         }
         ctx.restore()
 
-        // Inner dashed square frame
+        // Inner dashed calibration square
         ctx.save()
+        ctx.translate(px * 11, py * 11)
         ctx.rotate(frameInnerRot)
         const s2 = R * 0.78
         const h2 = s2 * 0.5
@@ -938,11 +1108,12 @@ function drawShape(ctx: CanvasRenderingContext2D, m: number, spec: ActorSpec, as
         ctx.setLineDash([])
         ctx.restore()
 
-        // Core 4-point ✦ coordinate star + crosshair reticle + dashed ring (matches stageAperture Deep Core)
-        const starR = Math.max(10, Math.min(22, R * 0.17))
+        // Deep focal core: 4-point ✦ jewel bearing + crosshair reticle + dashed ring
+        const starR = Math.max(9, Math.min(22, R * 0.17))
         const retInner = starR * 1.22
         const retOuter = starR * 1.95
         ctx.save()
+        ctx.translate(px * 14, py * 14)
         ctx.strokeStyle = INK_COLOR.ink
         ctx.globalAlpha = base * 0.34
         ctx.lineWidth = 1
@@ -970,6 +1141,20 @@ function drawShape(ctx: CanvasRenderingContext2D, m: number, spec: ActorSpec, as
         ctx.fillStyle = INK_COLOR.orbit
         starPath(ctx, starR, 0.22)
         ctx.fill()
+
+        // Crisp precision jewel-bearing micro-cutout in the center of the star
+        if (det > 0.01 && starR > 11) {
+          ctx.fillStyle = INK_COLOR.paper
+          ctx.globalAlpha = base * 0.92 * det
+          const cr = starR * 0.17
+          ctx.beginPath()
+          ctx.moveTo(0, -cr)
+          ctx.lineTo(cr, 0)
+          ctx.lineTo(0, cr)
+          ctx.lineTo(-cr, 0)
+          ctx.closePath()
+          ctx.fill()
+        }
         ctx.restore()
         break
       }
@@ -992,6 +1177,10 @@ export function drawActor(
   const away = 1 - asm
   const split = SPLIT[spec.shape]
   const spin = spec.shape === 'orbit' || spec.shape === 'field' ? (opt.spin ?? 0) : 0
+  const detail = opt.detail ?? 1
+  const px = opt.px ?? 0
+  const py = opt.py ?? 0
+  const tag = opt.tag ?? '00 // INDEX'
 
   const render = (
     dx: number,
@@ -1006,7 +1195,7 @@ export function drawActor(
     ctx.globalAlpha = a
     ctx.lineCap = 'butt'
     if (clip) clip()
-    drawShape(ctx, m, spec, asm, chartSpin)
+    drawShape(ctx, m, spec, asm, chartSpin, detail, px, py, tag)
     ctx.restore()
   }
 

@@ -44,80 +44,80 @@ const off = (x: number, y: number): Pose => ({ x, y, s: 0.001, r: 0, a: 0 })
  * the index owns the right rail — chart marks never print over either.
  */
 export const POSES: Record<SectionId, Record<string, Pose>> = {
-  /* 00 — the plate: unified mechanical astrolabe docked cleanly between left type and right nav */
+  /* 00 — home: full hero kinetic astrolabe vertically centered on the right stage */
   home: {
-    field: { x: 0.682, y: 0.455, s: 1.56, r: 0, a: 1 },
-    orbitMain: { x: 0.682, y: 0.455, s: 3.02, r: 0, a: 0.96 },
-    starMajor: { x: 0.798, y: 0.23, s: 0.54, r: 0, a: 0.92 },
-    starGlint: { x: 0.585, y: 0.34, s: 0.28, r: 0, a: 0.88 },
-    constA: { x: 0.76, y: 0.71, s: 1.32, r: 0, a: 0.78 },
-    scaleA: { x: 0.682, y: 0.81, s: 1.38, r: 0, a: 0.74 },
-    arcA: { x: 0.585, y: 0.65, s: 1.72, r: 0, a: 0.8 },
+    field: { x: 0.688, y: 0.5, s: 1.62, r: 0, a: 1 },
+    orbitMain: { x: 0.688, y: 0.5, s: 3.12, r: 0, a: 0.98 },
+    starMajor: off(0.8, 0.2),
+    starGlint: off(0.6, 0.35),
+    constA: off(0.76, 0.72),
+    scaleA: off(0.68, 0.82),
+    arcA: off(0.58, 0.65),
     orbitThin: off(0.86, 0.52),
     constB: off(0.7, 0.2),
   },
 
-  /* 01 — work: editorial showcase owns the stage, compact astrolabe sits cleanly below masthead */
+  /* 01 — work: full archive dossier owns the stage, compact precision reticle crowns top-right */
   work: {
-    orbitMain: { x: 0.845, y: 0.245, s: 1.24, r: 0, a: 0.64 },
-    field: { x: 0.845, y: 0.245, s: 0.64, r: 0, a: 0.58 },
-    starMajor: { x: 0.745, y: 0.205, s: 0.38, r: 0, a: 0.82 },
-    starGlint: { x: 0.91, y: 0.31, s: 0.22, r: 0, a: 0.82 },
-    constA: off(0.865, 0.335),
-    scaleA: { x: 0.77, y: 0.155, s: 0.88, r: 0, a: 0.44 },
+    orbitMain: { x: 0.905, y: 0.165, s: 1.02, r: 0, a: 0.54 },
+    field: { x: 0.905, y: 0.165, s: 0.53, r: 0, a: 0.5 },
+    starMajor: off(0.74, 0.2),
+    starGlint: off(0.91, 0.3),
+    constA: off(0.86, 0.33),
+    scaleA: off(0.77, 0.15),
     arcA: off(0.62, 0.2),
     orbitThin: off(0.86, 0.52),
     constB: off(0.7, 0.2),
   },
 
-  /* 02 — repos: the chart steps right, the list takes the page */
+  /* 02 — repos: restrained corner telemetry reticle */
   repos: {
-    orbitMain: { x: 0.925, y: 0.1, s: 1.05, r: 0, a: 0.5 },
-    starGlint: { x: 0.955, y: 0.155, s: 0.24, r: 0, a: 1 },
-    starMajor: { x: 0.885, y: 0.055, s: 0.34, r: 0, a: 0.9 },
+    orbitMain: { x: 0.91, y: 0.16, s: 0.94, r: 0, a: 0.44 },
+    field: { x: 0.91, y: 0.16, s: 0.49, r: 0, a: 0.4 },
+    starGlint: off(0.95, 0.15),
+    starMajor: off(0.88, 0.06),
     constA: off(0.86, 0.3),
     scaleA: off(0.7, 0.1),
     arcA: off(0.62, 0.2),
-    field: off(0.72, 0.4),
     orbitThin: off(0.86, 0.52),
     constB: off(0.7, 0.2),
   },
 
-  /* 03 — about: a large orbit reading as a target, readouts to the right */
+  /* 03 — about: complete kinetic astrolabe with full core and 3D gimbals */
   about: {
-    orbitMain: { x: 0.715, y: 0.365, s: 2.5, r: 0, a: 0.95 },
-    starMajor: { x: 0.795, y: 0.26, s: 0.78, r: 0, a: 1 },
-    starGlint: { x: 0.615, y: 0.49, s: 0.3, r: 0, a: 1 },
-    constA: { x: 0.835, y: 0.595, s: 1.3, r: 0, a: 0.85 },
-    scaleA: { x: 0.72, y: 0.73, s: 1.3, r: 0, a: 0.7 },
-    arcA: { x: 0.665, y: 0.545, s: 1.8, r: 0, a: 0.85 },
-    field: off(0.72, 0.4),
-    orbitThin: off(0.86, 0.52),
-    constB: off(0.7, 0.2),
-  },
-
-  /* 04 — links: ports and one bright glint at the top of the rail */
-  links: {
-    starMajor: { x: 0.805, y: 0.23, s: 0.9, r: 0, a: 1 },
-    orbitMain: { x: 0.79, y: 0.355, s: 1.85, r: 0, a: 0.8 },
-    constA: { x: 0.7, y: 0.615, s: 1.2, r: 0, a: 0.75 },
-    starGlint: { x: 0.91, y: 0.16, s: 0.3, r: 0, a: 1 },
-    arcA: { x: 0.665, y: 0.7, s: 1.6, r: 0, a: 0.8 },
+    orbitMain: { x: 0.695, y: 0.5, s: 2.72, r: 0, a: 0.96 },
+    field: { x: 0.695, y: 0.5, s: 1.42, r: 0, a: 0.94 },
+    starMajor: off(0.79, 0.26),
+    starGlint: off(0.61, 0.49),
+    constA: off(0.83, 0.59),
     scaleA: off(0.72, 0.73),
-    field: off(0.72, 0.4),
+    arcA: off(0.66, 0.54),
     orbitThin: off(0.86, 0.52),
     constB: off(0.7, 0.2),
   },
 
-  /* 05 — terminal: the console takes the page, the chart barely shows */
+  /* 04 — links: poised sculptural astrolabe beside the contact ports */
+  links: {
+    orbitMain: { x: 0.705, y: 0.5, s: 2.38, r: 0, a: 0.92 },
+    field: { x: 0.705, y: 0.5, s: 1.24, r: 0, a: 0.88 },
+    starMajor: off(0.8, 0.23),
+    starGlint: off(0.91, 0.16),
+    constA: off(0.7, 0.61),
+    arcA: off(0.66, 0.7),
+    scaleA: off(0.72, 0.73),
+    orbitThin: off(0.86, 0.52),
+    constB: off(0.7, 0.2),
+  },
+
+  /* 05 — terminal: quiet corner reticle while console owns the stage */
   terminal: {
-    orbitMain: { x: 0.935, y: 0.19, s: 0.95, r: 0, a: 0.35 },
-    starGlint: { x: 0.965, y: 0.115, s: 0.24, r: 0, a: 0.95 },
-    starMajor: { x: 0.055, y: 0.88, s: 0.38, r: 0, a: 0.45 },
+    orbitMain: { x: 0.915, y: 0.165, s: 0.86, r: 0, a: 0.36 },
+    field: { x: 0.915, y: 0.165, s: 0.45, r: 0, a: 0.34 },
+    starGlint: off(0.96, 0.11),
+    starMajor: off(0.05, 0.88),
     constA: off(0.86, 0.3),
     scaleA: off(0.7, 0.1),
     arcA: off(0.62, 0.2),
-    field: off(0.72, 0.4),
     orbitThin: off(0.86, 0.52),
     constB: off(0.7, 0.2),
   },
@@ -170,23 +170,23 @@ export const POSES_M: Record<SectionId, Record<string, Pose>> = {
     constB: off(0.7, 0.2),
   },
   about: {
-    orbitMain: { x: 0.72, y: 0.7, s: 2.0, r: 0, a: 0.55 },
-    starMajor: { x: 0.86, y: 0.6, s: 0.4, r: 0, a: 0.7 },
-    starGlint: { x: 0.24, y: 0.66, s: 0.2, r: 0, a: 0.8 },
+    orbitMain: { x: 0.72, y: 0.72, s: 2.0, r: 0, a: 0.58 },
+    field: { x: 0.72, y: 0.72, s: 1.04, r: 0, a: 0.54 },
+    starMajor: off(0.86, 0.6),
+    starGlint: off(0.24, 0.66),
     constA: off(0.8, 0.7),
     scaleA: off(0.5, 0.9),
     arcA: off(0.5, 0.7),
-    field: off(0.7, 0.4),
     orbitThin: off(0.8, 0.5),
     constB: off(0.7, 0.2),
   },
   links: {
-    orbitMain: { x: 0.78, y: 0.82, s: 1.5, r: 0, a: 0.5 },
-    starGlint: { x: 0.2, y: 0.9, s: 0.2, r: 0, a: 0.8 },
+    orbitMain: { x: 0.78, y: 0.82, s: 1.5, r: 0, a: 0.52 },
+    field: { x: 0.78, y: 0.82, s: 0.78, r: 0, a: 0.48 },
+    starGlint: off(0.2, 0.9),
     starMajor: off(0.8, 0.8),
     scaleA: off(0.5, 0.9),
     arcA: off(0.5, 0.7),
-    field: off(0.7, 0.4),
     orbitThin: off(0.8, 0.5),
     constA: off(0.8, 0.7),
     constB: off(0.7, 0.2),

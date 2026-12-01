@@ -129,7 +129,7 @@ export function createResponsiveCamera(
     width,
     height,
     cx: width * 0.5,
-    cy: isMobile ? height * 0.31 : height * 0.455,
+    cy: isMobile ? height * 0.34 : height * 0.5,
     focal,
     camX: 0,
     camY: 0,

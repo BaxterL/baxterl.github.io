@@ -7,21 +7,26 @@ export interface StripParams {
   height: number;
   isMobile: boolean;
   reducedMotion: boolean;
-  /** 顶部条带的基线（缺省按 tenflake 的 48px） */
   topY?: number;
-  /** 底部条带的下沿距底距离（缺省按 tenflake 的 46px） */
   bottomInset?: number;
+  showBottom?: boolean;
 }
 
 const TOP_MARQUEE =
   'TENFLAKE.CN  //  01 → ∞  //  凛冬初十  ✦  BAXTERL  //  CONSTRUCTIVE SPACE   ✦   ';
 const BOTTOM_MARQUEE =
-  'QQ 2954839300  //  MINECRAFT · TOOLS · AI · WEB MOTION  ✦  TENFLAKE.CN  //  CHONGQING UTC+8   ✦   ';
+  '© 2026 凛冬初十  ✦  BAXTERL  //  MINECRAFT · TOOLS · AI · WEB MOTION  //  QQ 2954839300  //  CHONGQING UTC+8   ✦   ';
+
+/** Matches CSS --mx: clamp(20px, 4vw, 56px) on desktop, 16px on small mobile */
+function stripPadX(width: number): number {
+  if (width <= 768) return 16;
+  return Math.min(56, Math.max(20, width * 0.04));
+}
 
 /**
- * Restrained Top & Bottom Edge Kinetic Strips (Stage 2.80s+ -> Persistent Stage 3)
- *  - Top: 1 ultra-thin elastic sine-wave barcode strip + 1 minimal hairline marquee
- *  - Bottom: mirrored hairline marquee + ultra-thin elastic barcode strip
+ * Unified Top & Bottom Kinetic Edge Frame (Stage 2.55s+ -> Persistent Live HUD)
+ *  - Top: elastic sine-wave barcode + 22px hairline marquee band (houses right-docked theme controls)
+ *  - Bottom: 22px hairline marquee band (houses right-docked play/sound controls) + mirrored elastic barcode
  */
 export function renderKineticStrips(
   ctx: CanvasRenderingContext2D,
@@ -29,24 +34,25 @@ export function renderKineticStrips(
   params: StripParams
 ): void {
   const { t, width, height, isMobile, reducedMotion } = params;
-  const bottomInset = params.bottomInset ?? (isMobile ? 40 : 46);
+  const showBottom = params.showBottom ?? width > 1024;
 
   const enterT = reducedMotion ? 1 : clamp((t - 2.55) / 0.62);
   if (enterT <= 0.001) return;
 
   const wipe = easeOutExpo(enterT);
-  const padX = isMobile ? 14 : 36;
+  const padX = stripPadX(width);
   const innerW = Math.max(120, width - padX * 2);
-  const topY = params.topY ?? (isMobile ? 42 : 48);
   const barH = isMobile ? 6 : 7;
-  const marqueeH = isMobile ? 18 : 20;
-  const gap = 4;
-  const bottomBlockH = barH + marqueeH + gap;
-  const bottomY = height - bottomInset - bottomBlockH;
+  const gap = isMobile ? 3 : 4;
+  const marqueeH = 22;
+  const topY = params.topY ?? (isMobile ? 8 : 10);
+  const bottomInset = params.bottomInset ?? 10;
+  const blockH = barH + marqueeH + gap;
+  const bottomY = height - bottomInset - blockH;
 
   ctx.save();
 
-  drawClippedWipe(ctx, padX, topY, innerW, bottomBlockH, wipe, 'left', () => {
+  drawClippedWipe(ctx, padX, topY, innerW, blockH, wipe, 'left', () => {
     drawElasticBarcode(ctx, padX, topY, innerW, barH, t, 1, palette, isMobile, reducedMotion);
     drawHairlineMarquee(
       ctx,
@@ -63,33 +69,35 @@ export function renderKineticStrips(
     );
   });
 
-  drawClippedWipe(ctx, padX, bottomY, innerW, bottomBlockH, wipe, 'right', () => {
-    drawHairlineMarquee(
-      ctx,
-      padX,
-      bottomY,
-      innerW,
-      marqueeH,
-      BOTTOM_MARQUEE,
-      t,
-      -1,
-      palette,
-      isMobile,
-      reducedMotion
-    );
-    drawElasticBarcode(
-      ctx,
-      padX,
-      bottomY + marqueeH + gap,
-      innerW,
-      barH,
-      t,
-      -1,
-      palette,
-      isMobile,
-      reducedMotion
-    );
-  });
+  if (showBottom) {
+    drawClippedWipe(ctx, padX, bottomY, innerW, blockH, wipe, 'right', () => {
+      drawHairlineMarquee(
+        ctx,
+        padX,
+        bottomY,
+        innerW,
+        marqueeH,
+        BOTTOM_MARQUEE,
+        t,
+        -1,
+        palette,
+        isMobile,
+        reducedMotion
+      );
+      drawElasticBarcode(
+        ctx,
+        padX,
+        bottomY + marqueeH + gap,
+        innerW,
+        barH,
+        t,
+        -1,
+        palette,
+        isMobile,
+        reducedMotion
+      );
+    });
+  }
 
   ctx.restore();
 }
@@ -130,19 +138,19 @@ function drawElasticBarcode(
   const cellW = w / cols;
   const phaseT = reducedMotion ? 0.5 : t;
 
-  const rawBluePos = (((phaseT * 7.5 * dir) % cols) + cols) % cols;
-  const blueIdx = Math.floor(rawBluePos);
+  const rawAccentPos = (((phaseT * 7.5 * dir) % cols) + cols) % cols;
+  const accentIdx = Math.floor(rawAccentPos);
 
   for (let i = 0; i < cols; i++) {
     const wave = 0.5 + 0.5 * Math.sin(i * 0.36 - phaseT * 3.4 * dir);
     const barW = Math.max(1, cellW * lerp(0.14, 0.72, wave));
     const bx = x + i * cellW + (cellW - barW) * 0.5;
 
-    if (i === blueIdx) {
+    if (i === accentIdx) {
       ctx.fillStyle = palette.accent;
       ctx.fillRect(bx, y, Math.max(barW, 2.5), h);
     } else {
-      ctx.fillStyle = rgba(palette.fgRgb, lerp(0.24, 0.62, wave));
+      ctx.fillStyle = rgba(palette.fgRgb, lerp(0.22, 0.56, wave));
       ctx.fillRect(bx, y, barW, h);
     }
   }
@@ -171,18 +179,18 @@ function drawHairlineMarquee(
   ctx.stroke();
 
   const fontSize = isMobile ? 9.5 : 10.5;
-  ctx.font = `500 ${fontSize}px "JetBrains Mono", "Noto Sans SC", monospace`;
+  ctx.font = `500 ${fontSize}px "JetBrains Mono", "Cascadia Code", "Noto Sans SC", monospace`;
   ctx.textBaseline = 'middle';
   ctx.textAlign = 'left';
-  ctx.fillStyle = rgba(palette.fgRgb, 0.58);
+  ctx.fillStyle = rgba(palette.fgRgb, 0.56);
 
   const tw = ctx.measureText(text).width;
   if (tw <= 1) return;
 
-  const speed = isMobile ? 28 : 34;
+  const speed = isMobile ? 26 : 32;
   const scrollOffset = reducedMotion ? 0 : (t * speed * dir) % tw;
   const startX = x + (((scrollOffset % tw) + tw) % tw) - tw;
-  const midY = y + h * 0.54;
+  const midY = y + h * 0.52;
 
   for (let px = startX; px < x + w + tw; px += tw) {
     ctx.fillText(text, px, midY);
