@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
+﻿import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
 import { Book } from './components/Book'
 import { Masthead, Nav, Rail } from './components/Chrome'
 import { FlipField, type FlipHandle } from './components/FlipField'
@@ -7,10 +7,21 @@ import { SECTION_ORDER, type SectionId } from './core/poses'
 import { PosterEngine } from './core/engine'
 import type { Gesture, ThemeName } from './core/painter'
 import { SoundKit } from './core/sound'
+import { StageEngine } from './stage/StageEngine'
+import { EdgeStrips } from './stage/EdgeStrips'
+import { modeOf, type Skin } from './stage/theme'
 
 const hashFor = (s: SectionId) => (s === 'home' ? '#/' : `#/${s}`)
 
 const THEME_KEY = 'baxterl-theme'
+const SKIN_KEY = 'baxterl-skin'
+
+const skinOfTheme = (t: ThemeName): Skin => (t.startsWith('klein') ? 'tenflake' : 'stellar')
+
+const metaFor = (t: ThemeName): string =>
+  t === 'dark' ? '#131020' : t === 'klein-dark' ? '#060608' : t === 'klein-light' ? '#F2EFE9' : '#F2F1F6'
+
+const isDarkTheme = (t: ThemeName) => t === 'dark' || t === 'klein-dark'
 const themeOf = (): ThemeName => {
   const t = document.documentElement.dataset.theme
   if (t === 'dark' || t === 'light') return t
@@ -33,6 +44,7 @@ export default function App() {
   const [section, setSection] = useState<SectionId>(initial.current.section)
   const [book, setBook] = useState(initial.current.book)
   const [entering, setEntering] = useState(false)
+  const [revealed, setRevealed] = useState(false)
   const [autoPlay, setAutoPlay] = useState(false)
   const [theme, setTheme] = useState<ThemeName>(themeOf)
 
@@ -51,6 +63,10 @@ export default function App() {
   const autoRef = useRef(false)
   const enterTimer = useRef(0)
   const themeRef = useRef(theme)
+  const stageRef = useRef<HTMLCanvasElement>(null)
+  const stripsRef = useRef<HTMLCanvasElement>(null)
+  const stageEngine = useRef<StageEngine | null>(null)
+  const stripsEngine = useRef<EdgeStrips | null>(null)
   const posterRef = useRef<HTMLCanvasElement>(null)
   const curtainRef = useRef<HTMLCanvasElement>(null)
   const gestureRef = useRef(0)
@@ -75,13 +91,45 @@ export default function App() {
     }
     window.addEventListener('resize', onResize)
     window.addEventListener('pointermove', onPointer, { passive: true })
-    void engine.playIntro(initial.current.section)
-    const enter = window.setTimeout(() => setEntering(true), 640)
+
+    // 寮€鍦轰氦缁?StageEngine锛氬厜鍦堥攣瀹氫箣鍚庯紝浣滃搧闆嗚嚜宸辩殑鏄熷浘涓庢枃妗堝啀鍏ュ満
+    const stage = stageRef.current
+    if (stage) {
+      const se = new StageEngine(stage, {
+        skin: skinOfTheme(themeRef.current),
+        mode: modeOf(themeRef.current),
+        onReveal: () => {
+          setRevealed(true)
+          void engine.playIntro(initial.current.section)
+          setEntering(true)
+        },
+      })
+      stageEngine.current = se
+      if (se.revealed) {
+        void engine.playIntro(initial.current.section)
+        setEntering(true)
+      }
+    }
+
+    const fromHash = window.location.hash.replace(/^#\/?/, '').trim()
+    if (fromHash && fromHash !== 'home' && fromHash !== 'book') setRevealed(true)
+
+    const strips = stripsRef.current
+    if (strips) {
+      stripsEngine.current = new EdgeStrips(
+        strips,
+        skinOfTheme(themeRef.current),
+        modeOf(themeRef.current),
+      )
+    }
 
     return () => {
-      window.clearTimeout(enter)
       window.removeEventListener('resize', onResize)
       window.removeEventListener('pointermove', onPointer)
+      stripsEngine.current?.dispose()
+      stripsEngine.current = null
+      stageEngine.current?.dispose()
+      stageEngine.current = null
       engine.dispose()
       engineRef.current = null
     }
@@ -107,7 +155,7 @@ export default function App() {
     kitRef.current?.play('whoosh', 0.8)
 
     const run = async () => {
-      // five mechanical verbs, cycled — never the same transition twice in a row
+      // five mechanical verbs, cycled 鈥?never the same transition twice in a row
       const gesture = GESTURES[gestureRef.current++ % GESTURES.length]
       if (gesture === 'flip') await flipRef.current?.cover()
       else await engine.curtainCover(gesture)
@@ -155,13 +203,40 @@ export default function App() {
     }
     setTheme(next)
     engineRef.current?.setTheme(next)
+    stageEngine.current?.setLivery(skinOfTheme(next), modeOf(next))
+    stripsEngine.current?.setLivery(skinOfTheme(next), modeOf(next))
     document
       .querySelector('meta[name="theme-color"]')
-      ?.setAttribute('content', next === 'dark' ? '#131020' : '#F2F1F6')
+      ?.setAttribute('content', metaFor(next))
   }, [])
 
   const toggleTheme = useCallback(() => {
-    applyTheme(themeRef.current === 'dark' ? 'light' : 'dark', true)
+    const next = isDarkTheme(themeRef.current)
+      ? skinOfTheme(themeRef.current) === 'tenflake'
+        ? 'klein-light'
+        : 'light'
+      : skinOfTheme(themeRef.current) === 'tenflake'
+        ? 'klein-dark'
+        : 'dark'
+    applyTheme(next, true)
+  }, [applyTheme])
+
+  const toggleSkin = useCallback(() => {
+    const dark = isDarkTheme(themeRef.current)
+    const next: ThemeName =
+      skinOfTheme(themeRef.current) === 'tenflake'
+        ? dark
+          ? 'dark'
+          : 'light'
+        : dark
+          ? 'klein-dark'
+          : 'klein-light'
+    applyTheme(next, true)
+    try {
+      localStorage.setItem(SKIN_KEY, skinOfTheme(next))
+    } catch {
+      /* private mode */
+    }
   }, [applyTheme])
 
   // no stored choice: follow the system when it flips while the page is open
@@ -174,7 +249,8 @@ export default function App() {
       } catch {
         /* ignore */
       }
-      applyTheme(mq.matches ? 'dark' : 'light')
+      const klein = skinOfTheme(themeRef.current) === 'tenflake'
+      applyTheme(mq.matches ? (klein ? 'klein-dark' : 'dark') : klein ? 'klein-light' : 'light')
     }
     mq.addEventListener('change', onChange)
     return () => mq.removeEventListener('change', onChange)
@@ -263,8 +339,14 @@ export default function App() {
   }
 
   return (
-    <div className="app" onPointerDown={onPointerDown} onPointerUp={onPointerUp}>
+    <div
+      className={`app${revealed ? ' is-revealed' : ' is-intro'}`}
+      onPointerDown={onPointerDown}
+      onPointerUp={onPointerUp}
+    >
+      <canvas ref={stageRef} className="plate plate--stage" aria-hidden="true" />
       <canvas ref={posterRef} className="plate plate--poster" aria-hidden="true" />
+      <canvas ref={stripsRef} className="plate plate--strips" aria-hidden="true" />
       <canvas ref={curtainRef} className="plate plate--curtain" aria-hidden="true" />
       <div className="starfield" aria-hidden="true">
         <span className="starfield__patch starfield__patch--tr" />
@@ -282,6 +364,7 @@ export default function App() {
         onToggleSound={toggleSound}
         theme={theme}
         onToggleTheme={toggleTheme}
+        onToggleSkin={toggleSkin}
       />
       <Nav current={section} go={navigate} onHover={() => kitRef.current?.play('tick', 0.5)} />
 

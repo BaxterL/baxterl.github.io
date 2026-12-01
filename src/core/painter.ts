@@ -12,7 +12,7 @@ export interface CurtainState {
   revealing: boolean
 }
 
-export type ThemeName = 'light' | 'dark'
+export type ThemeName = 'light' | 'dark' | 'klein-dark' | 'klein-light'
 
 interface Palette {
   ink: Record<Ink, string>
@@ -22,6 +22,32 @@ interface Palette {
 }
 
 const PALETTES: Record<ThemeName, Palette> = {
+  'klein-dark': {
+    ink: {
+      orbit: '#2F4BFF',
+      flare: '#F7F5F0',
+      cyan: '#6E85FF',
+      ink: '#F7F5F0',
+      ink2: 'rgba(247,245,240,0.64)',
+      paper: '#060608',
+    },
+    orbitRgb: '47,75,255',
+    inkRgb: '247,245,240',
+    curtain: '#08080A',
+  },
+  'klein-light': {
+    ink: {
+      orbit: '#0A2EF5',
+      flare: '#0B0B0E',
+      cyan: '#3C58F0',
+      ink: '#0B0B0E',
+      ink2: 'rgba(11,11,14,0.62)',
+      paper: '#F2EFE9',
+    },
+    orbitRgb: '10,46,245',
+    inkRgb: '11,11,14',
+    curtain: '#F2EFE9',
+  },
   light: {
     ink: {
       orbit: '#9859FF',

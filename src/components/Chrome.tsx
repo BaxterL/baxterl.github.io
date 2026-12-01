@@ -57,11 +57,13 @@ export function Masthead({
   onToggleSound,
   theme,
   onToggleTheme,
+  onToggleSkin,
 }: {
   soundOn: boolean
   onToggleSound: () => void
   theme: ThemeName
   onToggleTheme: () => void
+  onToggleSkin: () => void
 }) {
   return (
     <header className="masthead">
@@ -70,6 +72,14 @@ export function Masthead({
         <span className="masthead__cjk">{SITE.name}</span>
       </div>
       <div className="masthead__tools">
+        <button
+          type="button"
+          className="sound skin"
+          onClick={onToggleSkin}
+          title="切换配色：stellar / klein"
+        >
+          {theme.startsWith('klein') ? 'KLEIN' : 'STELLAR'}
+        </button>
         <ThemeButton theme={theme} onToggleTheme={onToggleTheme} />
         <SoundButton soundOn={soundOn} onToggleSound={onToggleSound} className="sound--masthead" />
       </div>

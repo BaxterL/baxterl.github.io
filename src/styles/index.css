@@ -36,18 +36,19 @@
   --mono: "Cascadia Code", "SFMono-Regular", Consolas, "Liberation Mono",
     monospace;
 
-  --fs-display: clamp(2.5rem, 6.6vw, 6.4rem);
-  --fs-h1: clamp(2rem, 4.4vw, 3.6rem);
-  --fs-h2: clamp(1.15rem, 1.7vw, 1.45rem);
-  --fs-lead: clamp(1rem, 1.15vw, 1.125rem);
-  --fs-body: clamp(0.95rem, 1.02vw, 1.0625rem);
-  --fs-ui: 0.9375rem;
-  --fs-field: 0.8125rem;
-  --fs-eyebrow: 0.6875rem;
+  --fs-display: clamp(1.9rem, 4.1vw, 3.4rem);
+  --fs-h1: clamp(1.5rem, 2.6vw, 2.1rem);
+  --fs-h2: clamp(0.98rem, 1.2vw, 1.12rem);
+  --fs-lead: clamp(0.85rem, 0.95vw, 0.95rem);
+  --fs-body: clamp(0.8rem, 0.88vw, 0.88rem);
+  --fs-ui: 0.82rem;
+  --fs-field: 0.72rem;
+  --fs-eyebrow: 0.64rem;
 
   /* geometry */
+  /* 顶部与底部为常驻动条留出的空档 */
   --mx: clamp(20px, 4vw, 56px);
-  --my: clamp(16px, 3.2vh, 40px);
+  --my: calc(clamp(16px, 3.2vh, 40px) + 34px);
   --cut: 8px;
   --cut-s: 7px;
   --star: 11px;
@@ -77,6 +78,48 @@
 }
 
 /* night chart: same paper logic, ink and paper trade places */
+/* klein-dark — tenflake 那一版：近黑 + International Klein Blue */
+:root[data-theme="klein-dark"] {
+  color-scheme: dark;
+  --paper: #060608;
+  --panel: #0c0c10;
+  --ink: #f7f5f0;
+  --ink-2: rgba(247, 245, 240, 0.62);
+  --rule: rgba(247, 245, 240, 0.16);
+  --chip: rgba(247, 245, 240, 0.07);
+  --wash: rgba(10, 46, 245, 0.16);
+
+  --orbit: #4a63ff;
+  --flare: #f7f5f0;
+  --cyan: #8ea3ff;
+
+  --term-bg: #0a0a0d;
+  --plate: #0a0a0d;
+  --term-rule: rgba(247, 245, 240, 0.16);
+  --muted: rgba(247, 245, 240, 0.36);
+}
+
+/* klein-light — 同色的暖纸版 */
+:root[data-theme="klein-light"] {
+  color-scheme: light;
+  --paper: #f2efe9;
+  --panel: #ffffff;
+  --ink: #0b0b0e;
+  --ink-2: rgba(11, 11, 14, 0.62);
+  --rule: rgba(11, 11, 14, 0.16);
+  --chip: rgba(11, 11, 14, 0.05);
+  --wash: rgba(10, 46, 245, 0.09);
+
+  --orbit: #0a2ef5;
+  --flare: #0a2ef5;
+  --cyan: #3c58f0;
+
+  --term-bg: #0b0b0e;
+  --plate: #0b0b0e;
+  --term-rule: rgba(247, 245, 240, 0.2);
+  --muted: rgba(11, 11, 14, 0.4);
+}
+
 :root[data-theme="dark"] {
   color-scheme: dark;
   --paper: #131020;
@@ -181,8 +224,56 @@ button {
   pointer-events: none;
 }
 
+.plate--stage {
+  z-index: calc(var(--z-poster) - 1);
+  opacity: 1;
+  transition: opacity 620ms var(--ease-plain);
+}
+
+.plate--strips {
+  z-index: 2;
+  opacity: 1;
+  transition: opacity 520ms var(--ease-plain);
+}
+
 .plate--poster {
   z-index: var(--z-poster);
+  opacity: 1;
+  transition: opacity 560ms var(--ease-plain);
+}
+
+/* 开场：tenflake 的 boot / warp / 光圈独占画面 */
+.app.is-intro .plate--poster {
+  opacity: 0;
+}
+
+/* 开场期间作品集自己的外框与正文让位，避免两套 chrome 叠在一起 */
+.app.is-intro .masthead,
+.app.is-intro .index,
+.app.is-intro .rail,
+.app.is-intro .stage {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.masthead,
+.index,
+.rail,
+.stage {
+  transition: opacity 520ms var(--ease-plain);
+}
+
+.app.is-intro .plate--stage {
+  opacity: 1;
+}
+
+/* 交棒：光圈锁定后淡出，作品集自己的星图与文案接管 */
+.app.is-revealed .plate--stage {
+  opacity: 0;
+}
+
+.app.is-revealed .plate--poster {
+  opacity: 1;
 }
 
 .plate--curtain {
@@ -520,7 +611,8 @@ button {
   grid-template-rows: repeat(8, minmax(0, 1fr));
   align-items: stretch;
   min-height: 0;
-  padding: clamp(12px, 2.2vh, 26px) 0;
+  /* 上方给顶部动条、下方给底部动条留出空档 */
+  padding: clamp(12px, 2.2vh, 26px) 0 calc(clamp(12px, 2.2vh, 26px) + 44px);
 }
 
 .section {
@@ -530,12 +622,14 @@ button {
 /* the single column of type — bottom-anchored on the plate */
 .stack {
   grid-column: 1 / 8;
-  grid-row: 3 / 9;
+  /* 从最上一行起排，内容多的时候自己长上去，不会被 8 栏切掉 */
+  grid-row: 1 / 9;
+  max-width: 620px;
   z-index: 1;
   display: flex;
   flex-direction: column;
   justify-content: flex-end;
-  gap: clamp(8px, 1.3vh, 15px);
+  gap: clamp(5px, 0.9vh, 10px);
   min-height: 0;
   padding-bottom: clamp(2px, 0.6vh, 8px);
 }
@@ -591,8 +685,8 @@ button {
   font-family: var(--font-text);
   font-weight: 800;
   font-size: var(--fs-display);
-  line-height: 0.98;
-  letter-spacing: 0.01em;
+  line-height: 1.02;
+  letter-spacing: 0.02em;
   text-wrap: balance;
   overflow: hidden;
   padding-bottom: 0.04em;
@@ -605,8 +699,8 @@ button {
   font-stretch: 125%;
   text-transform: uppercase;
   letter-spacing: 0.01em;
-  font-size: 0.48em;
-  line-height: 1.06;
+  font-size: 0.46em;
+  line-height: 1.1;
   color: var(--ink);
 }
 
@@ -630,7 +724,7 @@ button {
   margin: clamp(8px, 1.2vh, 14px) 0 0;
   font-family: var(--font-text);
   font-size: var(--fs-body);
-  line-height: 1.85;
+  line-height: 1.72;
   color: var(--ink-2);
   max-width: 38em;
 }
@@ -703,6 +797,13 @@ button {
 }
 
 /* section layout variants ------------------------------------------------- */
+
+.section--work .section__title,
+.section--links .section__title,
+.section--about .section__title,
+.section--terminal .section__title {
+  font-size: var(--fs-h1);
+}
 
 .section--home .section__title {
   grid-column: 1 / 10;
@@ -1324,7 +1425,7 @@ button {
   grid-template-columns: 4.6em 1fr auto;
   align-items: center;
   gap: clamp(10px, 1.4vw, 20px);
-  padding: clamp(9px, 1.15vh, 13px) 2px 9px 12px;
+  padding: clamp(7px, 0.95vh, 11px) 2px 7px 12px;
   border-bottom: 1px solid var(--rule);
   transition:
     background 0.18s linear,
@@ -1472,7 +1573,7 @@ button {
   font-family: var(--font-ui);
   font-weight: 800;
   font-stretch: 125%;
-  font-size: clamp(2.2rem, 5vw, 4.4rem);
+  font-size: clamp(1.6rem, 2.8vw, 2.6rem);
   line-height: 0.95;
   letter-spacing: 0.01em;
 }
@@ -1729,7 +1830,7 @@ button {
   margin: 0 0 1.4em;
   font-family: var(--font-text);
   font-size: var(--fs-body);
-  line-height: 1.85;
+  line-height: 1.72;
   color: var(--ink-2);
   max-width: 640px;
 }

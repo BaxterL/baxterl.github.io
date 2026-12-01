@@ -16,11 +16,25 @@
         try {
           stored = localStorage.getItem('baxterl-theme')
         } catch (e) {}
-        var dark = stored ? stored === 'dark' : window.matchMedia('(prefers-color-scheme: dark)').matches
-        document.documentElement.dataset.theme = dark ? 'dark' : 'light'
-        document.documentElement.style.colorScheme = dark ? 'dark' : 'light'
+        var known = ['light', 'dark', 'klein-light', 'klein-dark']
+        var theme = stored && known.indexOf(stored) >= 0 ? stored : null
+        if (!theme) {
+          theme = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
+          var skin = null
+          try {
+            skin = localStorage.getItem('baxterl-skin')
+          } catch (e) {}
+          if (skin === 'tenflake') theme = theme === 'dark' ? 'klein-dark' : 'klein-light'
+        }
+        document.documentElement.dataset.theme = theme
+        document.documentElement.style.colorScheme =
+          theme === 'light' || theme === 'klein-light' ? 'light' : 'dark'
         var meta = document.querySelector('meta[name="theme-color"]')
-        if (meta) meta.setAttribute('content', dark ? '#131020' : '#F2F1F6')
+        if (meta)
+          meta.setAttribute(
+            'content',
+            theme === 'klein-dark' ? '#060608' : theme === 'klein-light' ? '#F2EFE9' : theme === 'dark' ? '#131020' : '#F2F1F6',
+          )
       })()
     </script>
     <link rel="preload" href="/fonts/Saira.ttf" as="font" type="font/ttf" crossorigin />

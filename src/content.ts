@@ -3,9 +3,8 @@
 export const SITE = {
   name: '凛冬初十',
   latin: 'BAXTERL',
-  role: 'MINECRAFT 指令 │ 小工具 │ AI 应用',
-  tagline:
-    '2019 年开始做 Minecraft 原版内容，后来写过工具、系统和模组，现在主要做 AI 应用与网页动效。基本都是从零写完，然后把能开的都开源了。',
+  role: 'MINECRAFT 指令 · 小工具 · AI 应用 & 网页动效',
+  tagline: '做自己喜欢的。',
   location: '重庆 · UTC+8',
   year: '2026',
   github: 'https://github.com/BaxterL',
