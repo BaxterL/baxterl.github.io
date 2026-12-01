@@ -1,24 +1,37 @@
 /**
- * StageEngine — 复刻 tenflake.cn 的开场：战术 boot 校准 → 虚线时空 warp →
- * 机械光圈锁定 → 单屏场景。只负责背景与开场，不动作品集自己的排版和转场。
+ * StageEngine — 开场舞台总控：
+ * 战术 boot 校准 (0–0.90s) → 虚线时空 warp (0.90–2.35s) →
+ * 机械光圈居中锁定 (2.35–3.15s) → 轨道滑移停靠 (3.15–4.00s) →
+ * 与 PosterEngine 像素级无缝交棒 (3.92–4.14s)。
  */
-import { clamp, damp, easeInExpo, easeOutBack, easeOutExpo, lerp } from './math'
+import { computeOrbitDockTarget, type SectionId } from '../core/poses'
+import { clamp, damp, easeInExpo, easeInOutQuart, easeOutBack, easeOutExpo, lerp, smoothstep } from './math'
 import { PaperTextureEngine } from './paperTexture'
 import { SKINS, type Skin, type ThemeMode, type ThemePalette } from './theme'
 import { createResponsiveCamera, type Camera3D } from './zEngine'
-import { renderMechanicalAperture, STAGE2_START, STAGE3_START } from './stageAperture'
+import { DOCK_END, DOCK_START, renderMechanicalAperture, STAGE2_START } from './stageAperture'
 import { renderTacticalGuidance } from './stageBoot'
 import { renderSpacetimeLayer } from './stageSpacetime'
 
 export interface StageOptions {
   skin: Skin
   mode: ThemeMode
-  /** 开场锁定后回调：页面按自己的节奏入场 */
+  /** 停靠目标所属页面（通常是 home） */
+  section?: SectionId
+  /** 是否跳过开场（例如直达二级锚点页） */
+  skipIntro?: boolean
+  /** 光圈开始右移让出左栏时触发：正文与星图按节拍接力入场 */
   onReveal: () => void
+  /** 时间更新回调：用于同步边缘条带与调试 seek */
+  onTime?: (t: number, frozen: boolean) => void
 }
 
-/** 页面开始入场的时间点，跟 tenflake 一致 */
-export const REVEAL_AT = 3.55
+/** 正文与外框开始入场的时间点（光圈已起步右移，为左侧主标题让位） */
+export const REVEAL_AT = 3.3
+/** 光圈与星图像素级交棒窗口 */
+export const HANDOFF_START = 3.92
+export const HANDOFF_END = 4.14
+const STAGE_DONE_AT = 4.22
 
 export class StageEngine {
   private canvas: HTMLCanvasElement
@@ -27,7 +40,9 @@ export class StageEngine {
 
   private skin: Skin
   private mode: ThemeMode
+  private section: SectionId
   private onReveal: () => void
+  private onTime?: (t: number, frozen: boolean) => void
 
   private width = window.innerWidth
   private height = window.innerHeight
@@ -53,35 +68,39 @@ export class StageEngine {
     this.ctx = ctx
     this.skin = opts.skin
     this.mode = opts.mode
+    this.section = opts.section ?? 'home'
     this.onReveal = opts.onReveal
+    this.onTime = opts.onTime
 
     this.resize()
     this.bind()
 
-    if (this.reduced) {
-      this.t = 4.6
-      this.fireReveal()
+    // 调试钩子：?intro=<秒> 可以把开场定格在任意一帧（含交棒帧）
+    const hold = new URLSearchParams(window.location.search).get('intro')
+    if (hold !== null && !Number.isNaN(Number(hold))) {
+      this.seek(Number(hold))
+      return
     }
 
+    if (this.reduced || opts.skipIntro) {
+      this.t = STAGE_DONE_AT + 0.5
+      this.fireReveal()
+      this.onTime?.(this.t, false)
+      this.render()
+      return
+    }
+
+    this.onTime?.(this.t, false)
     this.render()
     this.raf = requestAnimationFrame(this.loop)
-
-    // 调试钩子：?intro=<秒> 可以把开场定格在某一帧
-    const hold = new URLSearchParams(window.location.search).get('intro')
-    if (hold !== null) {
-      const at = Number(hold)
-      if (!Number.isNaN(at)) {
-        cancelAnimationFrame(this.raf)
-        this.raf = 0
-        this.seek(at)
-        this.render()
-      }
-    }
   }
 
-  /** 开场是否已经锁定（reduced-motion 下立即为 true） */
   get revealed(): boolean {
     return this._revealed
+  }
+
+  get time(): number {
+    return this.t
   }
 
   get palette(): ThemePalette {
@@ -98,18 +117,28 @@ export class StageEngine {
   replay() {
     this._revealed = false
     this.t = 0
+    this.last = performance.now()
+    this.onTime?.(0, false)
     this.render()
+    cancelAnimationFrame(this.raf)
+    this.raf = requestAnimationFrame(this.loop)
   }
 
-  /** 把舞台压暗一档：交棒后它只做很淡的背景 */
   get isRevealed() {
     return this._revealed
   }
 
-  /** 调试用：把开场定格在某一秒（不自动播放），方便逐帧检查 */
+  /** 调试用：把开场定格在某一秒，同时通知边缘条带与主星图同步该帧 */
   seek(t: number) {
-    this._revealed = t >= REVEAL_AT
+    cancelAnimationFrame(this.raf)
+    this.raf = 0
     this.t = Math.max(0, t)
+    if (this.t >= REVEAL_AT && !this._revealed) {
+      this.fireReveal()
+    } else if (this.t < REVEAL_AT) {
+      this._revealed = false
+    }
+    this.onTime?.(this.t, true)
     this.render()
   }
 
@@ -117,8 +146,10 @@ export class StageEngine {
     if (on) {
       cancelAnimationFrame(this.raf)
       this.raf = 0
-    } else if (!this.raf) {
+      this.onTime?.(this.t, true)
+    } else if (!this.raf && this.t < STAGE_DONE_AT) {
       this.last = performance.now()
+      this.onTime?.(this.t, false)
       this.raf = requestAnimationFrame(this.loop)
     }
   }
@@ -163,15 +194,15 @@ export class StageEngine {
     window.addEventListener(
       'wheel',
       (e: WheelEvent) => {
-        if (this.t < STAGE3_START) return
+        if (this.t < STAGE2_START || this.t >= DOCK_START) return
         this.wheel = clamp(this.wheel + Math.sign(e.deltaY) * 0.1, -0.32, 0.4)
       },
       { passive: true },
     )
   }
 
-  private warp() {
-    if (this.reduced) return { tunnelZ: 13, warpVelocity: 0, tunnelIntensity: 0.2, roll: 0 }
+  private warp(dockP: number) {
+    if (this.reduced) return { tunnelZ: 13, warpVelocity: 0, tunnelIntensity: 0, roll: 0 }
     if (this.t < 0.9) return { tunnelZ: 0, warpVelocity: 0, tunnelIntensity: 0, roll: 0 }
     if (this.t < STAGE2_START) {
       const p = clamp((this.t - 0.9) / (STAGE2_START - 0.9))
@@ -182,18 +213,18 @@ export class StageEngine {
         tunnelZ,
         warpVelocity: Math.max(0, (nextZ - tunnelZ) / 0.01),
         tunnelIntensity: 1,
-        roll: Math.sin(p * Math.PI) * 0.095,
+        roll: Math.sin(p * Math.PI) * 0.09,
       }
     }
     const after = this.t - STAGE2_START
-    const settle = clamp(after / 0.75)
-    const lockOvershoot = easeOutBack(settle, 1.35) * 1.15
-    const idle = Math.max(0, this.t - STAGE3_START) * 0.24
+    const settle = clamp(after / 0.72)
+    const lockOvershoot = easeOutBack(settle, 1.32) * 1.1
+    const tunnelFadeOut = 1 - smoothstep(0.0, 0.65, dockP)
     return {
-      tunnelZ: 15.2 + lockOvershoot + idle,
-      warpVelocity: after < 0.45 ? lerp(6.5, 0, easeOutExpo(after / 0.45)) : 0.22,
-      tunnelIntensity: lerp(0.85, 0.22, easeOutExpo(clamp(after / 0.9))),
-      roll: lerp(0.02, 0, easeOutExpo(clamp(after / 0.45))) + this.ptrX * -0.022,
+      tunnelZ: 15.2 + lockOvershoot,
+      warpVelocity: after < 0.42 ? lerp(6.2, 0, easeOutExpo(after / 0.42)) : 0.14,
+      tunnelIntensity: lerp(0.82, 0.24, easeOutExpo(clamp(after / 0.75))) * tunnelFadeOut,
+      roll: lerp(0.02, 0, easeOutExpo(clamp(after / 0.45))) * (1 - dockP),
     }
   }
 
@@ -204,64 +235,102 @@ export class StageEngine {
     this.ptrX = damp(this.ptrX, this.targetX, 6.2, dt)
     this.ptrY = damp(this.ptrY, this.targetY, 6.2, dt)
     this.wheel = damp(this.wheel, 0, 5.5, dt)
+
     if (!this._revealed && this.t >= REVEAL_AT) this.fireReveal()
+    this.onTime?.(this.t, false)
     this.render()
+
+    if (this.t >= STAGE_DONE_AT) {
+      // 交棒完成后清空开场画布并停止 rAF，0 空转开销
+      this.ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0)
+      this.ctx.clearRect(0, 0, this.width, this.height)
+      this.raf = 0
+      return
+    }
     this.raf = requestAnimationFrame(this.loop)
   }
 
   private render() {
-    const palette = this.palette
     const { ctx } = this
-    const cam: Camera3D = createResponsiveCamera(this.width, this.height, this.isMobile)
-    const warp = this.warp()
+    ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0)
+    ctx.clearRect(0, 0, this.width, this.height)
 
+    // 交棒完毕：舞台画布保持完全透明
+    if (this.t >= STAGE_DONE_AT) return
+
+    const palette = this.palette
+    const cam: Camera3D = createResponsiveCamera(this.width, this.height, this.isMobile)
+    const target = computeOrbitDockTarget(this.width, this.height, this.section)
+
+    const dockRaw = clamp((this.t - DOCK_START) / (DOCK_END - DOCK_START))
+    const dockP = easeInOutQuart(dockRaw)
+    const handoffAlpha = 1 - smoothstep(HANDOFF_START, HANDOFF_END, this.t)
+    if (handoffAlpha <= 0.002) return
+
+    // 相机消失点从画面中心沿轨道滑移至 PosterEngine.orbitMain 的精确像素坐标
+    cam.cx = lerp(cam.cx, target.cx, dockP)
+    cam.cy = lerp(cam.cy, target.cy, dockP)
+
+    const warp = this.warp(dockP)
     const stage2T = this.reduced ? 10 : Math.max(0, this.t - STAGE2_START)
     const lockDetent =
-      this.t < STAGE2_START ? 0 : lerp(-0.5, 0, easeOutBack(clamp(stage2T / 0.85), 1.55))
-    const gain = this.reduced
-      ? 0.25
-      : this.t < STAGE2_START
-        ? 0.14
-        : lerp(0.14, 1, easeOutExpo(clamp(stage2T / 0.9)))
+      this.t < STAGE2_START
+        ? 0
+        : lerp(-0.46, 0, easeOutBack(clamp(stage2T / 0.78), 1.48)) * (1 - dockP)
+    const parallaxDamp = 1 - smoothstep(0.0, 0.78, dockP)
+    const gain =
+      (this.reduced
+        ? 0.2
+        : this.t < STAGE2_START
+          ? 0.14
+          : lerp(0.14, 0.9, easeOutExpo(clamp(stage2T / 0.75)))) * parallaxDamp
 
-    // 作品集有自己的排版，光圈只做背景：视差压一半
-    const maxPan = this.isMobile ? 18 : 30
-    cam.camX = this.ptrX * maxPan * gain * 0.55
-    cam.camY = this.ptrY * (maxPan * 0.72) * gain * 0.55
-    cam.yaw = this.ptrX * 0.09 * gain * 0.5
-    cam.pitch = this.ptrY * 0.07 * gain * 0.5
-    cam.camZ = lockDetent + this.wheel
+    const maxPan = this.isMobile ? 16 : 26
+    cam.camX = this.ptrX * maxPan * gain * 0.5
+    cam.camY = this.ptrY * (maxPan * 0.7) * gain * 0.5
+    cam.yaw = this.ptrX * 0.08 * gain * 0.45
+    cam.pitch = this.ptrY * 0.06 * gain * 0.45
+    cam.camZ = lockDetent + this.wheel * parallaxDamp
     cam.roll = warp.roll
 
-    ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0)
-    ctx.fillStyle = palette.bg
-    ctx.fillRect(0, 0, this.width, this.height)
+    ctx.save()
+    ctx.globalAlpha = handoffAlpha
 
     renderSpacetimeLayer(ctx, cam, palette, {
       t: this.t,
       tunnelZ: warp.tunnelZ,
       warpVelocity: warp.warpVelocity,
-      tunnelIntensity: this._revealed ? warp.tunnelIntensity * 0.6 : warp.tunnelIntensity,
+      tunnelIntensity: warp.tunnelIntensity,
       reducedMotion: this.reduced,
     })
 
-    const pointerEnergy = clamp(Math.hypot(this.ptrX, this.ptrY))
-    ctx.save()
-    ctx.globalAlpha = this._revealed ? 0.9 : 1
+    const pointerEnergy = clamp(Math.hypot(this.ptrX, this.ptrY)) * parallaxDamp
     renderMechanicalAperture(ctx, cam, palette, {
       t: this.t,
       pointerEnergy,
       reducedMotion: this.reduced,
+      dock: {
+        p: dockP,
+        targetLimbR: target.limbR,
+        targetFieldR: target.fieldR,
+      },
     })
-    ctx.restore()
 
     renderTacticalGuidance(ctx, cam, palette, {
       t: this.t,
-      // 引线只在 tenflake 那种左右分栏里成立，这里只要 boot 校准与锁定冲击波
       isMobile: true,
       reducedMotion: this.reduced,
     })
 
-    this.paper.apply(ctx, this.width, this.height, this.t, this.mode, this.reduced)
+    // 纸面颗粒在停靠交棒过程中柔和隐退，避免画布消失时出现亮度跳变
+    const grainFade = 1 - smoothstep(DOCK_START, HANDOFF_END, this.t)
+    if (grainFade > 0.02) {
+      ctx.save()
+      ctx.globalAlpha = handoffAlpha * grainFade
+      this.paper.apply(ctx, this.width, this.height, this.t, this.mode, this.reduced)
+      ctx.restore()
+    }
+
+    ctx.restore()
   }
 }

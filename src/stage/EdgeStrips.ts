@@ -1,6 +1,6 @@
 ﻿/**
- * 涓婁笅杈圭紭鐨勫姩鏉★細寮规€ф潯褰㈢爜 + 鏋佺粏璺戦┈鐏€?
- * 瀹冭窡寮€鍦烘槸鍚屼竴濂楃敾娉曪紝寮€鍦虹粨鏉熷悗浠嶇劧鐣欑潃锛屾墍浠ヤ袱娈佃瑙夋槸杩炵潃鐨勩€?
+ * 上下边缘的常驻动态条带：弹性条形码 + 极细跑马灯。
+ * 开场时随光圈锁定（2.55s）从左右展开，交棒后持续常驻在页面最外侧留白带。
  */
 import { SKINS, type Skin, type ThemeMode } from './theme'
 import { renderKineticStrips } from './kineticStrips'
@@ -10,24 +10,31 @@ export class EdgeStrips {
   private ctx: CanvasRenderingContext2D
   private skin: Skin
   private mode: ThemeMode
-  private t = 14.2
+  private t = 0
   private last = performance.now()
   private raf = 0
+  private frozen = false
   private dpr = Math.min(window.devicePixelRatio || 1, 2)
   private width = window.innerWidth
   private height = window.innerHeight
   private isMobile = window.innerWidth <= 960
   private reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-  private topY = 66
-  private bottomInset = 66
+  private topY = 8
+  private bottomInset = 20
 
-  constructor(canvas: HTMLCanvasElement, skin: Skin, mode: ThemeMode) {
+  constructor(
+    canvas: HTMLCanvasElement,
+    skin: Skin,
+    mode: ThemeMode,
+    opts: { immediate?: boolean } = {},
+  ) {
     this.canvas = canvas
     const ctx = canvas.getContext('2d')
     if (!ctx) throw new Error('Canvas 2D unavailable')
     this.ctx = ctx
     this.skin = skin
     this.mode = mode
+    this.t = opts.immediate || this.reduced ? 14.2 : 0
     this.resize()
     window.addEventListener('resize', this.resize, { passive: true })
     this.raf = requestAnimationFrame(this.loop)
@@ -37,6 +44,21 @@ export class EdgeStrips {
     if (skin === this.skin && mode === this.mode) return
     this.skin = skin
     this.mode = mode
+    this.render()
+  }
+
+  /** 与 StageEngine 调试 seek / 开场时间轴对齐 */
+  syncTime(t: number, frozen: boolean) {
+    this.t = Math.max(0, t)
+    this.frozen = frozen
+    if (frozen) {
+      cancelAnimationFrame(this.raf)
+      this.raf = 0
+      this.render()
+    } else if (!this.raf) {
+      this.last = performance.now()
+      this.raf = requestAnimationFrame(this.loop)
+    }
   }
 
   dispose() {
@@ -54,6 +76,7 @@ export class EdgeStrips {
     this.canvas.style.width = `${this.width}px`
     this.canvas.style.height = `${this.height}px`
     this.measure()
+    this.render()
   }
 
   /** 条带占一整条 31px 的带子，落在页面最外侧的留白里 */
@@ -63,6 +86,7 @@ export class EdgeStrips {
   }
 
   private loop = (now: number) => {
+    if (this.frozen) return
     const dt = Math.min(0.05, Math.max(0.001, (now - this.last) / 1000))
     this.last = now
     if (!this.reduced) this.t += dt

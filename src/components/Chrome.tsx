@@ -36,7 +36,7 @@ export function ThemeButton({
   theme: ThemeName
   onToggleTheme: () => void
 }) {
-  const dark = theme === 'dark'
+  const dark = theme === 'dark' || theme === 'klein-dark'
   return (
     <button
       type="button"

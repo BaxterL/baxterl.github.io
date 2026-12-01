@@ -167,6 +167,7 @@ export const WORK: WorkItem[] = [
     sub: '开发者工具',
     desc: '偏好蒸馏、规则注入这类开发者工具，给 AI 编码环境用。',
     href: 'https://github.com/BaxterL/dsh-code-taste',
+    pick: true,
   },
 ]
 

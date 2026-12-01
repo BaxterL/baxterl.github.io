@@ -89,7 +89,7 @@ export function setPalette(theme: ThemeName) {
   ORBIT_RGB = p.orbitRgb
   INK_RGB = p.inkRgb
   CURTAIN = p.curtain
-  IS_DARK = theme === 'dark'
+  IS_DARK = theme === 'dark' || theme === 'klein-dark'
 }
 
 /* ------------------------------------------------------------------ star */
@@ -103,50 +103,6 @@ export function starPath(ctx: CanvasRenderingContext2D, r: number, waist = 0.12)
   ctx.quadraticCurveTo(w, w, 0, r)
   ctx.quadraticCurveTo(-w, w, -r, 0)
   ctx.quadraticCurveTo(-w, -w, 0, -r)
-  ctx.closePath()
-}
-
-/** Seven tips, seven valleys: the one baroque mark allowed on the chart. */
-export function sevenPath(ctx: CanvasRenderingContext2D, r: number, waist = 0.44) {
-  ctx.beginPath()
-  for (let i = 0; i < 14; i++) {
-    const a = -Math.PI / 2 + (i * Math.PI) / 7
-    const rr = i % 2 === 0 ? r : r * waist
-    const x = Math.cos(a) * rr
-    const y = Math.sin(a) * rr
-    if (i === 0) ctx.moveTo(x, y)
-    else ctx.lineTo(x, y)
-  }
-  ctx.closePath()
-}
-
-/** Regular polygon with the first vertex at the top. */
-function polyPath(ctx: CanvasRenderingContext2D, sides: number, r: number) {
-  ctx.beginPath()
-  for (let i = 0; i < sides; i++) {
-    const a = -Math.PI / 2 + (i / sides) * Math.PI * 2
-    const x = Math.cos(a) * r
-    const y = Math.sin(a) * r
-    if (i === 0) ctx.moveTo(x, y)
-    else ctx.lineTo(x, y)
-  }
-  ctx.closePath()
-}
-
-/** {7/3} heptagram: seven vertices joined every third step. */
-function heptagramPath(ctx: CanvasRenderingContext2D, r: number) {
-  const pts = Array.from({ length: 7 }, (_, i) => {
-    const a = -Math.PI / 2 + (i / 7) * Math.PI * 2
-    return [Math.cos(a) * r, Math.sin(a) * r] as const
-  })
-  ctx.beginPath()
-  let k = 0
-  for (let i = 0; i <= 7; i++) {
-    const [x, y] = pts[k % 7]
-    if (i === 0) ctx.moveTo(x, y)
-    else ctx.lineTo(x, y)
-    k += 3
-  }
   ctx.closePath()
 }
 
@@ -164,24 +120,6 @@ function drawStar(
   ctx.globalAlpha *= alpha
   ctx.fillStyle = INK_COLOR[ink]
   starPath(ctx, r)
-  ctx.fill()
-  ctx.restore()
-}
-
-function drawSeven(
-  ctx: CanvasRenderingContext2D,
-  x: number,
-  y: number,
-  r: number,
-  ink: Ink,
-  alpha = 1,
-) {
-  if (r < 0.5) return
-  ctx.save()
-  ctx.translate(x, y)
-  ctx.globalAlpha *= alpha
-  ctx.fillStyle = INK_COLOR[ink]
-  sevenPath(ctx, r)
   ctx.fill()
   ctx.restore()
 }
@@ -285,8 +223,8 @@ interface Constellation {
 const CONSTELLATIONS: readonly Constellation[] = [
   {
     name: 'URSA MAJOR',
-    at: [0.035, 0.085],
-    span: 0.29,
+    at: [0.045, 0.145],
+    span: 0.25,
     ink: 'ink2',
     pts: [
       [0.06, 0.3],
@@ -310,8 +248,8 @@ const CONSTELLATIONS: readonly Constellation[] = [
   },
   {
     name: 'CASSIOPEIA',
-    at: [0.3, 0.045],
-    span: 0.17,
+    at: [0.31, 0.13],
+    span: 0.16,
     ink: 'orbit',
     pts: [
       [0.02, 0.55],
@@ -330,8 +268,8 @@ const CONSTELLATIONS: readonly Constellation[] = [
   },
   {
     name: 'CYGNUS',
-    at: [0.595, 0.012],
-    span: 0.18,
+    at: [0.56, 0.125],
+    span: 0.15,
     ink: 'ink2',
     pts: [
       [0.5, 0.02],
@@ -350,8 +288,8 @@ const CONSTELLATIONS: readonly Constellation[] = [
   },
   {
     name: 'ORION',
-    at: [0.075, 0.6],
-    span: 0.24,
+    at: [0.075, 0.62],
+    span: 0.22,
     ink: 'orbit',
     pts: [
       [0.22, 0.1],
@@ -512,9 +450,9 @@ export function drawSky(ctx: CanvasRenderingContext2D, mt: Metrics, p: number, s
     ctx.save()
     ctx.translate(nx * w, ny * h)
     ctx.rotate(turn(spin, 360) * (i % 2 === 0 ? 1 : -1) + i * 0.7)
-    ctx.globalAlpha = 0.42 * tw * e * boost
+    ctx.globalAlpha = 0.38 * tw * e * boost
     ctx.fillStyle = INK_COLOR[!IS_DARK && ink === 'flare' ? 'orbit' : ink]
-    sevenPath(ctx, rr * scale, 0.46)
+    starPath(ctx, rr * scale * 1.15, 0.16)
     ctx.fill()
     ctx.restore()
   }
@@ -525,14 +463,8 @@ export function drawSky(ctx: CanvasRenderingContext2D, mt: Metrics, p: number, s
     const ox = g.at[0] * w
     const oy = g.at[1] * h
     const pts = g.pts.map(([px, py]) => [ox + px * span, oy + py * span] as const)
-    let minX = Infinity
-    let minY = Infinity
-    for (const [px, py] of pts) {
-      minX = Math.min(minX, px)
-      minY = Math.min(minY, py)
-    }
 
-    ctx.globalAlpha = (IS_DARK ? 0.2 : 0.13) * e
+    ctx.globalAlpha = (IS_DARK ? 0.16 : 0.11) * e
     ctx.strokeStyle = INK_COLOR[g.ink]
     ctx.lineWidth = 1
     ctx.beginPath()
@@ -544,21 +476,14 @@ export function drawSky(ctx: CanvasRenderingContext2D, mt: Metrics, p: number, s
 
     for (let i = 0; i < pts.length; i++) {
       const big = g.bright.includes(i)
-      ctx.globalAlpha = (IS_DARK ? 0.52 : 0.36) * e * (big ? 1 : 0.68)
+      ctx.globalAlpha = (IS_DARK ? 0.44 : 0.32) * e * (big ? 1 : 0.65)
       ctx.fillStyle = INK_COLOR[big && i % 3 === 0 ? 'orbit' : 'ink']
       ctx.save()
       ctx.translate(pts[i][0], pts[i][1])
-      starPath(ctx, (big ? 3.6 : 2.1) * scale, 0.14)
+      starPath(ctx, (big ? 3.2 : 1.9) * scale, 0.14)
       ctx.fill()
       ctx.restore()
     }
-
-    ctx.globalAlpha = (IS_DARK ? 0.34 : 0.22) * e
-    ctx.fillStyle = INK_COLOR[g.ink]
-    ctx.font = `600 ${(8 * scale).toFixed(1)}px Saira, "Noto Sans SC", sans-serif`
-    ctx.textAlign = 'left'
-    ctx.textBaseline = 'bottom'
-    ctx.fillText(g.name, minX, Math.max(9 * scale, minY - 7 * scale))
   }
 
   ctx.restore()
@@ -687,68 +612,116 @@ function drawShape(ctx: CanvasRenderingContext2D, m: number, spec: ActorSpec, as
         const inner = turn(spin, ORBIT_PERIOD.inner)
         const minor = turn(spin, ORBIT_PERIOD.minor)
 
-        // concentric hairlines: the fixed plate
-        const rings = rich ? [0.18, 0.34, 0.5] : [0.22, 0.4, 0.58]
-        rings.forEach((r, i) => {
+        if (rich) {
+          const rLimb = m * 0.62
+          const rSat = m * 0.5
+          const rInner = m * 0.34
+
+          // Inner accent dashed ring (matches docked stageAperture rInnerDash)
           ctx.save()
-          if (i === 1) {
-            ctx.rotate(inner)
-            ctx.setLineDash([1, 5])
-          } else if (i === 2) {
-            ctx.rotate(outer)
-            ctx.setLineDash([2, 6])
-          } else {
-            ctx.setLineDash([])
-          }
-          ctx.strokeStyle = i === 0 ? thinInk : i === 1 ? orbitInk : thinInk
-          ctx.globalAlpha = base * (i === 0 ? 0.6 : 0.72)
+          ctx.rotate(inner)
+          ctx.strokeStyle = orbitInk
+          ctx.globalAlpha = base * 0.56
           ctx.lineWidth = 1
+          ctx.setLineDash([2, 5])
           ctx.beginPath()
-          ctx.arc(0, 0, m * r, 0, TAU)
+          ctx.arc(0, 0, rInner, 0, TAU)
           ctx.stroke()
           ctx.restore()
-        })
-        ctx.setLineDash([])
 
-        if (rich) {
-          // graduated limb with magnitude beads
+          // Outer vernier graduated limb + dashed satellite orbit (matches stageAperture Outer Layer 1:1)
           ctx.save()
           ctx.rotate(outer)
-          ctx.strokeStyle = orbitInk
-          ctx.globalAlpha = base * 0.7
+
+          ctx.strokeStyle = ink
+          ctx.globalAlpha = base * 0.5
+          ctx.lineWidth = 1
+          ctx.setLineDash([4, 6])
           ctx.beginPath()
-          ctx.arc(0, 0, m * 0.62, 0, TAU)
+          ctx.arc(0, 0, rSat, 0, TAU)
           ctx.stroke()
+
+          ctx.setLineDash([])
+          ctx.strokeStyle = orbitInk
+          ctx.globalAlpha = base * 0.58
+          ctx.beginPath()
+          ctx.arc(0, 0, rLimb, 0, TAU)
+          ctx.stroke()
+
+          // 72 vernier degree ticks
           ctx.beginPath()
           for (let i = 0; i < 72; i++) {
             const ang = (i / 72) * TAU
-            const long = i % 6 === 0
-            const r0 = m * 0.62
-            const len = long ? m * 0.045 : m * 0.018
-            ctx.moveTo(Math.cos(ang) * r0, Math.sin(ang) * r0)
-            ctx.lineTo(Math.cos(ang) * (r0 + len), Math.sin(ang) * (r0 + len))
+            const isCardinal = i % 18 === 0
+            const isMajor = i % 6 === 0
+            const len = isCardinal ? 11 : isMajor ? 7 : 3.5
+            ctx.moveTo(Math.cos(ang) * rLimb, Math.sin(ang) * rLimb)
+            ctx.lineTo(Math.cos(ang) * (rLimb + len), Math.sin(ang) * (rLimb + len))
           }
+          ctx.strokeStyle = ink
+          ctx.globalAlpha = base * 0.42
           ctx.stroke()
-          for (let i = 0; i < 12; i++) {
-            const ang = (i / 12) * TAU
+
+          // Cardinal degree readouts (000° / 090° / 180° / 270°)
+          if (rLimb > 96) {
+            ctx.font = '500 9px "JetBrains Mono", "Cascadia Code", monospace'
+            ctx.fillStyle = ink
+            ctx.globalAlpha = base * 0.46
+            ctx.textAlign = 'center'
+            ctx.textBaseline = 'middle'
+            const degLabels = ['000°', '090°', '180°', '270°']
+            for (let k = 0; k < 4; k++) {
+              const a = (k * Math.PI) / 2 - Math.PI / 2
+              const lr = rLimb + 23
+              ctx.fillText(degLabels[k], Math.cos(a) * lr, Math.sin(a) * lr)
+            }
+          }
+
+          // 4 orbital satellite nodes riding rSat (identical to stageAperture)
+          const satRot = turn(spin, 110)
+          for (let k = 0; k < 4; k++) {
+            const a = satRot + (k * Math.PI) / 2
+            const sx = Math.cos(a) * rSat
+            const sy = Math.sin(a) * rSat
+            const isAccent = k % 2 === 0
+
+            ctx.strokeStyle = isAccent ? orbitInk : ink
+            ctx.globalAlpha = base * (isAccent ? 0.55 : 0.42)
+            ctx.lineWidth = 1
             ctx.beginPath()
-            ctx.arc(
-              Math.cos(ang) * m * 0.62,
-              Math.sin(ang) * m * 0.62,
-              i % 3 === 0 ? 1.6 : 1,
-              0,
-              TAU,
-            )
-            ctx.fillStyle = orbitInk
+            ctx.arc(sx, sy, 7.5, 0, TAU)
+            ctx.stroke()
+
+            ctx.fillStyle = isAccent ? orbitInk : ink
+            ctx.globalAlpha = base * 0.92
+            ctx.beginPath()
+            ctx.arc(sx, sy, isAccent ? 3.0 : 2.5, 0, TAU)
             ctx.fill()
           }
           ctx.restore()
 
-          // tilted reference orbit, nearly a whisper
+          // Fixed horizon cardinal calibration ticks (unrotated, matching stageAperture)
+          const calInner = rLimb + 26
+          const calOuter = rLimb + 42
+          ctx.strokeStyle = ink
+          ctx.globalAlpha = base * 0.28
+          ctx.lineWidth = 1
+          ctx.beginPath()
+          ctx.moveTo(-calOuter, 0)
+          ctx.lineTo(-calInner, 0)
+          ctx.moveTo(calInner, 0)
+          ctx.lineTo(calOuter, 0)
+          ctx.moveTo(0, -calOuter)
+          ctx.lineTo(0, -calInner)
+          ctx.moveTo(0, calInner)
+          ctx.lineTo(0, calOuter)
+          ctx.stroke()
+
+          // Tilted reference ellipse, ultra-restrained celestial whisper
           ctx.save()
           ctx.rotate(-0.38)
           ctx.strokeStyle = thinInk
-          ctx.globalAlpha = base * 0.32
+          ctx.globalAlpha = base * 0.22
           ctx.setLineDash([2, 7])
           ctx.beginPath()
           ctx.ellipse(0, 0, m * 0.56, m * 0.24, 0, 0, TAU)
@@ -756,36 +729,32 @@ function drawShape(ctx: CanvasRenderingContext2D, m: number, spec: ActorSpec, as
           ctx.setLineDash([])
           ctx.restore()
 
-          // alidade: needle to the limb, seven-point at the tip
-          ctx.save()
-          ctx.rotate(outer)
-          ctx.strokeStyle = ink
-          ctx.globalAlpha = base * 0.5
-          ctx.beginPath()
-          ctx.moveTo(0, -m * 0.12)
-          ctx.lineTo(0, -m * 0.66)
-          ctx.stroke()
-          drawSeven(ctx, 0, -m * 0.73, m * 0.034, 'flare', 1)
-          ctx.restore()
-
-          // counter-hand on the inner ring
-          ctx.save()
-          ctx.rotate(inner)
-          ctx.fillStyle = INK_COLOR.cyan
-          ctx.globalAlpha = base * 0.8
-          ctx.beginPath()
-          ctx.arc(m * 0.34, 0, 1.8, 0, TAU)
-          ctx.fill()
-          ctx.restore()
-
-          // the pole star stays pinned while the plate turns under it
-          drawStar(ctx, 0, -m * 0.62, 6.6, 'ink', 0.95)
+          // Pinned pole star + subtle travelling star on inner ring
+          drawStar(ctx, 0, -rLimb, 5.4, 'ink', 0.9)
           ctx.save()
           ctx.rotate(minor)
-          drawSeven(ctx, m * 0.44, m * 0.44, m * 0.02, 'ink', 0.72)
-          drawStar(ctx, -m * 0.3, m * 0.5, 2.8, 'ink', 0.5)
+          drawStar(ctx, m * 0.44, m * 0.44, 3.4, 'orbit', 0.68)
           ctx.restore()
         } else {
+          const rings = [0.22, 0.4, 0.58]
+          rings.forEach((r, i) => {
+            ctx.save()
+            if (i === 1) {
+              ctx.rotate(inner)
+              ctx.setLineDash([1, 5])
+            } else if (i === 2) {
+              ctx.rotate(outer)
+              ctx.setLineDash([2, 6])
+            }
+            ctx.strokeStyle = i === 1 ? orbitInk : thinInk
+            ctx.globalAlpha = base * (i === 0 ? 0.55 : 0.68)
+            ctx.lineWidth = 1
+            ctx.beginPath()
+            ctx.arc(0, 0, m * r, 0, TAU)
+            ctx.stroke()
+            ctx.restore()
+          })
+          ctx.setLineDash([])
           ctx.save()
           ctx.rotate(minor)
           ctx.fillStyle = ink
@@ -870,123 +839,137 @@ function drawShape(ctx: CanvasRenderingContext2D, m: number, spec: ActorSpec, as
         break
       }
       case 'field': {
+        // Unified constructivist mechanical core: direct continuation of stageAperture's inner/middle/core layers
         const R = m * 0.88
         const base = ctx.globalAlpha
-        const outer = turn(spin, 90)
-        const mid = turn(spin, -64)
-        const star = turn(spin, 150)
-        const inner = turn(spin, 48)
+        const accentArcRot = turn(spin, -78)
+        const monoArcRot = turn(spin, 108)
+        const frameOuterRot = Math.PI / 4 + turn(spin, 180)
+        const frameInnerRot = turn(spin, -140)
+        const starRot = turn(spin, -220)
 
-        // faceted violet wash: alternating wedges, faint enough to read the sky through
+        // Subtle architectural quadrant wash
         ctx.save()
-        ctx.rotate(outer)
-        for (let i = 0; i < 12; i++) {
+        ctx.rotate(frameOuterRot)
+        for (let i = 0; i < 4; i++) {
           if (i % 2 === 1) continue
-          const a0 = (i / 12) * TAU
-          const a1 = ((i + 1) / 12) * TAU
+          const a0 = (i / 4) * TAU
+          const a1 = ((i + 1) / 4) * TAU
           ctx.beginPath()
           ctx.moveTo(0, 0)
-          ctx.arc(0, 0, R, a0, a1)
+          ctx.arc(0, 0, R * 0.96, a0, a1)
           ctx.closePath()
-          ctx.globalAlpha = base * 0.055
+          ctx.globalAlpha = base * 0.032
           ctx.fillStyle = INK_COLOR.orbit
           ctx.fill()
         }
-        ctx.beginPath()
-        ctx.arc(0, 0, R * 0.94, 0, TAU)
-        ctx.globalAlpha = base * 0.035
-        ctx.fill()
         ctx.restore()
 
-        // outer dodecagon: measured ticks on every vertex, star nodes on the quarters
+        // Outer segmented accent arc (4 segments, duty 0.42, lw 3.2) + dashed track
         ctx.save()
-        ctx.rotate(outer)
+        ctx.rotate(accentArcRot)
         ctx.strokeStyle = INK_COLOR.orbit
-        ctx.lineWidth = 1
-        ctx.globalAlpha = base * 0.9
-        polyPath(ctx, 12, R)
-        ctx.stroke()
-        ctx.beginPath()
-        for (let i = 0; i < 12; i++) {
-          const a = (i / 12) * TAU
-          const len = i % 3 === 0 ? m * 0.075 : m * 0.032
-          ctx.moveTo(Math.cos(a) * R, Math.sin(a) * R)
-          ctx.lineTo(Math.cos(a) * (R + len), Math.sin(a) * (R + len))
+        ctx.globalAlpha = base * 0.85
+        ctx.lineWidth = 3.2
+        ctx.lineCap = 'butt'
+        const spanA = TAU / 4
+        for (let s = 0; s < 4; s++) {
+          const a0 = s * spanA
+          ctx.beginPath()
+          ctx.arc(0, 0, R * 0.96, a0, a0 + spanA * 0.42)
+          ctx.stroke()
         }
+        ctx.strokeStyle = INK_COLOR.ink
+        ctx.globalAlpha = base * 0.16
+        ctx.lineWidth = 1
+        ctx.setLineDash([3, 7])
+        ctx.beginPath()
+        ctx.arc(0, 0, R * 0.96, 0, TAU)
         ctx.stroke()
-        for (let i = 0; i < 12; i++) {
-          const a = (i / 12) * TAU
-          const px = Math.cos(a) * R
-          const py = Math.sin(a) * R
-          if (i % 3 === 0) {
-            drawStar(ctx, px, py, m * 0.02, 'flare', 0.95)
-          } else {
-            ctx.globalAlpha = base * 0.85
-            ctx.fillStyle = INK_COLOR.orbit
-            ctx.beginPath()
-            ctx.arc(px, py, m * 0.007, 0, TAU)
-            ctx.fill()
+        ctx.setLineDash([])
+        ctx.restore()
+
+        // Inner segmented monochrome arc (6 segments, duty 0.46, lw 1.6)
+        ctx.save()
+        ctx.rotate(monoArcRot)
+        ctx.strokeStyle = INK_COLOR.ink
+        ctx.globalAlpha = base * 0.52
+        ctx.lineWidth = 1.6
+        ctx.lineCap = 'butt'
+        const spanM = TAU / 6
+        for (let s = 0; s < 6; s++) {
+          const a0 = s * spanM
+          ctx.beginPath()
+          ctx.arc(0, 0, R * 0.8, a0, a0 + spanM * 0.46)
+          ctx.stroke()
+        }
+        ctx.restore()
+
+        // Outer precision diamond frame + 4 accent registration pips
+        ctx.save()
+        ctx.rotate(frameOuterRot)
+        const s1 = R * 1.12
+        const h1 = s1 * 0.5
+        ctx.strokeStyle = INK_COLOR.ink
+        ctx.globalAlpha = base * 0.48
+        ctx.lineWidth = 1.2
+        ctx.strokeRect(-h1, -h1, s1, s1)
+        if (s1 > 42) {
+          ctx.fillStyle = INK_COLOR.orbit
+          ctx.globalAlpha = base * 0.9
+          for (const sx of [-1, 1]) {
+            for (const sy of [-1, 1]) {
+              ctx.fillRect(sx * h1 - 1.5, sy * h1 - 1.5, 3, 3)
+            }
           }
         }
         ctx.restore()
 
-        // inner hexagon, counter-turning
+        // Inner dashed square frame
         ctx.save()
-        ctx.rotate(mid)
-        ctx.strokeStyle = INK_COLOR.ink2
-        ctx.globalAlpha = base * 0.5
+        ctx.rotate(frameInnerRot)
+        const s2 = R * 0.78
+        const h2 = s2 * 0.5
+        ctx.strokeStyle = INK_COLOR.ink
+        ctx.globalAlpha = base * 0.34
         ctx.lineWidth = 1
-        polyPath(ctx, 6, R * 0.74)
-        ctx.stroke()
+        ctx.setLineDash([5, 5])
+        ctx.strokeRect(-h2, -h2, s2, s2)
+        ctx.setLineDash([])
         ctx.restore()
 
-        // heptagram wireframe with travelling nodes
+        // Core 4-point ✦ coordinate star + crosshair reticle + dashed ring (matches stageAperture Deep Core)
+        const starR = Math.max(10, Math.min(22, R * 0.17))
+        const retInner = starR * 1.22
+        const retOuter = starR * 1.95
         ctx.save()
-        ctx.rotate(-star * 0.6)
-        ctx.strokeStyle = INK_COLOR.orbit
-        ctx.globalAlpha = base * 0.45
-        heptagramPath(ctx, R * 0.55)
-        ctx.stroke()
-        for (let i = 0; i < 7; i++) {
-          const a = -Math.PI / 2 + (i / 7) * TAU
-          ctx.globalAlpha = base * (i % 2 === 0 ? 0.7 : 0.4)
-          ctx.fillStyle = INK_COLOR[i % 3 === 0 ? 'flare' : 'orbit']
-          ctx.beginPath()
-          ctx.arc(
-            Math.cos(a) * R * 0.55,
-            Math.sin(a) * R * 0.55,
-            i % 3 === 0 ? 1.5 : 1,
-            0,
-            TAU,
-          )
-          ctx.fill()
-        }
-        ctx.restore()
-
-        // centre: seven-point star on a slow mechanical spin
-        ctx.save()
-        ctx.rotate(star)
-        drawSeven(ctx, 0, 0, m * 0.3, 'flare', 1)
-        ctx.restore()
-
-        // satellite ring around the core
-        ctx.save()
-        ctx.rotate(inner)
-        ctx.strokeStyle = INK_COLOR.ink2
-        ctx.globalAlpha = base * 0.4
-        ctx.setLineDash([1, 5])
+        ctx.strokeStyle = INK_COLOR.ink
+        ctx.globalAlpha = base * 0.34
+        ctx.lineWidth = 1
         ctx.beginPath()
-        ctx.arc(0, 0, R * 0.4, 0, TAU)
+        ctx.moveTo(-retOuter, 0)
+        ctx.lineTo(-retInner, 0)
+        ctx.moveTo(retInner, 0)
+        ctx.lineTo(retOuter, 0)
+        ctx.moveTo(0, -retOuter)
+        ctx.lineTo(0, -retInner)
+        ctx.moveTo(0, retInner)
+        ctx.lineTo(0, retOuter)
+        ctx.stroke()
+
+        ctx.strokeStyle = INK_COLOR.orbit
+        ctx.globalAlpha = base * 0.48
+        ctx.setLineDash([2, 4])
+        ctx.beginPath()
+        ctx.arc(0, 0, starR * 1.52, 0, TAU)
         ctx.stroke()
         ctx.setLineDash([])
-        for (let i = 0; i < 3; i++) {
-          const a = (i / 3) * TAU
-          ctx.globalAlpha = base * 0.8
-          ctx.fillStyle = INK_COLOR[i === 1 ? 'cyan' : 'ink']
-          ctx.beginPath()
-          ctx.arc(Math.cos(a) * R * 0.4, Math.sin(a) * R * 0.4, 1.4, 0, TAU)
-          ctx.fill()
-        }
+
+        ctx.rotate(starRot)
+        ctx.globalAlpha = base
+        ctx.fillStyle = INK_COLOR.orbit
+        starPath(ctx, starR, 0.22)
+        ctx.fill()
         ctx.restore()
         break
       }

@@ -9,6 +9,7 @@ import {
 } from './math';
 import { rgba, type ThemePalette } from './theme';
 import { type Camera3D, projectPlane } from './zEngine';
+import { STAGE2_START } from './stageAperture';
 
 export interface BootGuideParams {
   t: number;
@@ -49,10 +50,10 @@ export function renderTacticalGuidance(
   }
 
   // ---------------------------------------------------------------------------
-  // B. STAGE 2 · APERTURE LOCK-IN SHOCKWAVE RING & LASER SWEEP (2.55s – 3.30s)
+  // B. STAGE 2 · APERTURE LOCK-IN SHOCKWAVE RING & LASER SWEEP
   // ---------------------------------------------------------------------------
-  if (!reducedMotion && t >= 2.55 && t < 3.35) {
-    const lt = t - 2.55;
+  if (!reducedMotion && t >= STAGE2_START && t < STAGE2_START + 0.78) {
+    const lt = t - STAGE2_START;
     const p = clamp(lt / 0.72);
     const ep = easeOutExpo(p);
     const fade = clamp(1 - p);

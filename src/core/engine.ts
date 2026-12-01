@@ -11,6 +11,7 @@ import {
   type ThemeName,
 } from './painter'
 import { ACTORS, POSES, POSES_M, type ActorSpec, type Pose, type SectionId } from './poses'
+import { HANDOFF_END, HANDOFF_START, REVEAL_AT } from '../stage/StageEngine'
 
 interface ActorState {
   spec: ActorSpec
@@ -22,6 +23,15 @@ interface ActorState {
 type Cue = 'tick' | 'thock' | 'clack' | 'blip' | 'click' | 'whoosh' | 'flap' | 'impact'
 
 const HIDDEN: Pose = { x: 0.5, y: 0.5, s: 0.001, r: 0, a: 0 }
+const HANDOFF_DELAY = HANDOFF_START - REVEAL_AT
+const HANDOFF_DUR = HANDOFF_END - HANDOFF_START
+
+export interface PlayIntroOptions {
+  /** True when StageEngine physically docked the aperture onto orbitMain */
+  dockedFromStage?: boolean
+  /** Jump straight to live state (e.g. direct hash link or reduced motion) */
+  instant?: boolean
+}
 
 /** Owns the poster plate and the mechanical clock. */
 export class PosterEngine {
@@ -35,9 +45,10 @@ export class PosterEngine {
   private mt: Metrics = METRICS(1440, 900)
   private portrait = false
   private current: SectionId = 'home'
+  // Start fully transparent so StageEngine owns the canvas cleanly before reveal
   private actors: ActorState[] = ACTORS.map((spec) => ({
     spec,
-    pose: { ...POSES.home[spec.id] },
+    pose: { ...POSES.home[spec.id], a: 0 },
     asm: 1,
   }))
   private order: number[] = []
@@ -49,12 +60,12 @@ export class PosterEngine {
   private sound: (cue: Cue, gain?: number) => void
   private reduce: boolean
   private clock0 = 0
+  private spinOverride: number | null = null
 
   constructor(opts: { sound?: (cue: Cue, gain?: number) => void } = {}) {
     this.sound = opts.sound ?? (() => {})
     this.reduce =
       typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    // paint order: the violet field first, chart lines next, stars last
     this.order = ACTORS.map((_, i) => i).sort((a, b) => ACTORS[a].layer - ACTORS[b].layer)
   }
 
@@ -71,7 +82,7 @@ export class PosterEngine {
   /** Palette for the chart; the paper underneath is handled by CSS. */
   setTheme(theme: ThemeName) {
     setPalette(theme)
-    if (this.reduce) this.render()
+    this.render()
   }
 
   /** One of the mechanical plates: close, then peel. */
@@ -120,7 +131,7 @@ export class PosterEngine {
       el.width = Math.round(w * this.dpr)
       el.height = Math.round(h * this.dpr)
     }
-    if (flipped) this.snapTo(this.current)
+    if (flipped && this.grid.v > 0.01) this.snapTo(this.current)
     this.render()
   }
 
@@ -143,6 +154,14 @@ export class PosterEngine {
     })
     this.current = section
     this.render()
+  }
+
+  private hideAll() {
+    this.grid.v = 0
+    this.actors.forEach((a) => {
+      a.pose.a = 0
+      a.asm = 1
+    })
   }
 
   /** Kept for the pointer listener; the star chart itself never moves. */
@@ -175,9 +194,11 @@ export class PosterEngine {
       this.cctx.clearRect(0, 0, w, h)
       drawCurtain(this.cctx, this.mt, this.curtain)
     }
-    // absolute elapsed seconds: the painter derives every ring angle from this single
-    // clock, so intro / asm / morph never reset or jump it. 0 = fully static.
-    const spin = this.reduce ? 0 : (performance.now() - this.clock0) / 1000
+    const spin = this.reduce
+      ? 0
+      : this.spinOverride !== null
+        ? this.spinOverride
+        : Math.max(0, (performance.now() - this.clock0) / 1000)
     drawSky(ctx, this.mt, this.grid.v, spin)
     drawGrid(ctx, this.mt, this.grid.v)
     for (const i of this.order) {
@@ -186,16 +207,65 @@ export class PosterEngine {
     }
   }
 
-  /** Landing choreography: the grid draws, then the plates are assembled piece by piece. */
-  playIntro(start: SectionId = 'home'): Promise<void> {
+  private buildDockedTimeline(start: SectionId, paused: boolean): gsap.core.Timeline {
+    const tl = gsap.timeline({ paused })
+    tl.fromTo(this.grid, { v: 0 }, { v: 1, duration: 0.65, ease: 'power2.out' }, 0.44)
+
+    let secIdx = 0
+    this.actors.forEach((actor) => {
+      const { spec, pose } = actor
+      const target = this.poseOf(start, spec.id)
+      pose.x = target.x
+      pose.y = target.y
+      pose.s = target.s
+      pose.r = target.r
+      pose.a = 0
+
+      // Core astrolabe (orbitMain + field) stays locked at exact docked coordinates and
+      // performs a pixel-locked phase-matched handoff with StageEngine.
+      if (spec.id === 'orbitMain' || spec.id === 'field') {
+        actor.asm = 1
+        tl.to(pose, { a: target.a, duration: HANDOFF_DUR, ease: 'none' }, HANDOFF_DELAY)
+        return
+      }
+
+      // Secondary chart layers unfurl cleanly outward from the docked astrolabe
+      actor.asm = 0
+      const at = 0.56 + secIdx++ * 0.048
+      tl.to(pose, { a: target.a, duration: 0.34, ease: 'power2.out' }, at)
+      tl.to(actor, { asm: 1, duration: 0.44, ease: 'power2.out' }, at)
+    })
+
+    if (!paused) {
+      tl.call(() => this.sound('clack', 0.75), [], HANDOFF_DELAY)
+      tl.call(() => this.sound('tick', 0.65), [], HANDOFF_DELAY + 0.22)
+    }
+    return tl
+  }
+
+  /** Landing choreography: seamlessly accepts the docked astrolabe from StageEngine. */
+  playIntro(start: SectionId = 'home', opts: PlayIntroOptions = {}): Promise<void> {
     this.introTl?.kill()
+    this.spinOverride = null
     this.current = start
-    if (this.reduce) {
+
+    if (opts.instant || this.reduce) {
+      this.clock0 = performance.now()
       this.grid.v = 1
       this.actors.forEach((a) => (a.asm = 1))
       this.snapTo(start)
       return Promise.resolve()
     }
+
+    if (opts.dockedFromStage) {
+      // Align spin=0 to the exact start of optical handoff so ring rotation never jumps
+      this.clock0 = performance.now() + HANDOFF_DELAY * 1000
+      const tl = this.buildDockedTimeline(start, false)
+      this.introTl = tl
+      return new Promise((resolve) => tl.eventCallback('onComplete', resolve))
+    }
+
+    this.clock0 = performance.now()
     const tl = gsap.timeline()
     this.introTl = tl
     tl.fromTo(this.grid, { v: 0 }, { v: 1, duration: 0.55, ease: 'power2.out' }, 0)
@@ -203,21 +273,37 @@ export class PosterEngine {
       const { spec, pose } = actor
       const target = this.poseOf(start, spec.id)
       pose.x = target.x
-      pose.y = target.y + 0.1
+      pose.y = target.y + 0.06
       pose.s = target.s
       pose.r = target.r
       pose.a = 0
       actor.asm = 0
-      const at = 0.08 + i * 0.03
-      tl.to(pose, { y: target.y, duration: 0.4, ease: 'power2.in' }, at)
-      tl.to(pose, { a: target.a, duration: 0.16, ease: 'power2.out' }, at)
+      const at = 0.06 + i * 0.03
+      tl.to(pose, { y: target.y, duration: 0.38, ease: 'power2.out' }, at)
+      tl.to(pose, { a: target.a, duration: 0.2, ease: 'power2.out' }, at)
       tl.to(actor, { asm: 1, duration: 0.38, ease: 'power2.out' }, at + 0.04)
     })
-    tl.call(() => this.sound('thock', 0.9), [], 0.08)
-    tl.call(() => this.sound('clack', 0.8), [], 0.2)
-    tl.call(() => this.sound('impact', 0.7), [], 0.38)
-    tl.call(() => this.sound('tick', 0.7), [], 0.6)
+    tl.call(() => this.sound('thock', 0.8), [], 0.06)
+    tl.call(() => this.sound('clack', 0.7), [], 0.24)
     return new Promise((resolve) => tl.eventCallback('onComplete', resolve))
+  }
+
+  /** Frame-accurate debug scrub synced with StageEngine.seek(t). */
+  seekDockedIntro(stageT: number, start: SectionId = 'home') {
+    this.introTl?.kill()
+    this.current = start
+    const elapsed = stageT - REVEAL_AT
+    if (elapsed < 0) {
+      this.spinOverride = 0
+      this.hideAll()
+      this.render()
+      return
+    }
+    this.spinOverride = Math.max(0, elapsed - HANDOFF_DELAY)
+    const tl = this.buildDockedTimeline(start, true)
+    this.introTl = tl
+    tl.time(elapsed, false)
+    this.render()
   }
 
   /** Skip the landing choreography and set the poster at once. */
@@ -225,6 +311,7 @@ export class PosterEngine {
     if (!this.introTl) return
     this.introTl.kill()
     this.introTl = null
+    this.spinOverride = null
     this.grid.v = 1
     this.actors.forEach((a) => (a.asm = 1))
     this.snapTo(this.current)
@@ -233,6 +320,7 @@ export class PosterEngine {
   /** Re-print the poster for a new section: pieces scatter, then snap together. */
   morphTo(next: SectionId) {
     this.morphTl?.kill()
+    this.spinOverride = null
     this.current = next
     const tl = gsap.timeline()
     this.morphTl = tl
@@ -266,8 +354,3 @@ export class PosterEngine {
     })
   }
 }
-
-
-
-
-

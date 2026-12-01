@@ -24,7 +24,7 @@ const metaFor = (t: ThemeName): string =>
 const isDarkTheme = (t: ThemeName) => t === 'dark' || t === 'klein-dark'
 const themeOf = (): ThemeName => {
   const t = document.documentElement.dataset.theme
-  if (t === 'dark' || t === 'light') return t
+  if (t === 'dark' || t === 'light' || t === 'klein-dark' || t === 'klein-light') return t
   return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
 }
 
@@ -93,27 +93,10 @@ export default function App() {
     window.addEventListener('resize', onResize)
     window.addEventListener('pointermove', onPointer, { passive: true })
 
-    // 寮€鍦轰氦缁?StageEngine锛氬厜鍦堥攣瀹氫箣鍚庯紝浣滃搧闆嗚嚜宸辩殑鏄熷浘涓庢枃妗堝啀鍏ュ満
-    const stage = stageRef.current
-    if (stage) {
-      const se = new StageEngine(stage, {
-        skin: skinOfTheme(themeRef.current),
-        mode: modeOf(themeRef.current),
-        onReveal: () => {
-          setRevealed(true)
-          void engine.playIntro(initial.current.section)
-          setEntering(true)
-        },
-      })
-      stageEngine.current = se
-      if (se.revealed) {
-        void engine.playIntro(initial.current.section)
-        setEntering(true)
-      }
-    }
-
     const fromHash = window.location.hash.replace(/^#\/?/, '').trim()
-    if (fromHash && fromHash !== 'home' && fromHash !== 'book') setRevealed(true)
+    const holdParam = new URLSearchParams(window.location.search).get('intro')
+    const hasHold = holdParam !== null && !Number.isNaN(Number(holdParam))
+    const skipIntro = Boolean(!hasHold && fromHash && fromHash !== 'home')
 
     const strips = stripsRef.current
     if (strips) {
@@ -121,12 +104,52 @@ export default function App() {
         strips,
         skinOfTheme(themeRef.current),
         modeOf(themeRef.current),
+        { immediate: skipIntro },
       )
+    }
+
+    // 开场交给 StageEngine：boot → warp → 居中锁定 → 轨道滑移停靠 → 与星图无缝交棒
+    const stage = stageRef.current
+    if (stage) {
+      let revealedByStage = false
+      const se = new StageEngine(stage, {
+        skin: skinOfTheme(themeRef.current),
+        mode: modeOf(themeRef.current),
+        section: initial.current.section,
+        skipIntro,
+        onReveal: () => {
+          if (revealedByStage) return
+          revealedByStage = true
+          setRevealed(true)
+          setEntering(true)
+          if (!hasHold) {
+            void engine.playIntro(initial.current.section, {
+              dockedFromStage: !skipIntro,
+              instant: skipIntro,
+            })
+          }
+        },
+        onTime: (t, frozen) => {
+          stripsEngine.current?.syncTime(t, frozen)
+          if (frozen) {
+            setRevealed(t >= 3.3)
+            setEntering(t >= 3.3)
+            engine.seekDockedIntro(t, initial.current.section)
+          }
+        },
+      })
+      stageEngine.current = se
+      if (import.meta.env.DEV) {
+        ;(window as unknown as { __stageEngine?: StageEngine }).__stageEngine = se
+      }
     }
 
     return () => {
       window.removeEventListener('resize', onResize)
       window.removeEventListener('pointermove', onPointer)
+      if (import.meta.env.DEV) {
+        delete (window as unknown as { __stageEngine?: StageEngine }).__stageEngine
+      }
       stripsEngine.current?.dispose()
       stripsEngine.current = null
       stageEngine.current?.dispose()
@@ -196,7 +219,7 @@ export default function App() {
     const root = document.documentElement
     themeRef.current = next
     root.dataset.theme = next
-    root.style.colorScheme = next
+    root.style.colorScheme = isDarkTheme(next) ? 'dark' : 'light'
     if (persist) {
       try {
         localStorage.setItem(THEME_KEY, next)
@@ -349,18 +372,13 @@ export default function App() {
       onPointerDown={onPointerDown}
       onPointerUp={onPointerUp}
     >
-      <canvas ref={stageRef} className="plate plate--stage" aria-hidden="true" />
       <canvas ref={posterRef} className="plate plate--poster" aria-hidden="true" />
+      <canvas ref={stageRef} className="plate plate--stage" aria-hidden="true" />
       <canvas ref={stripsRef} className="plate plate--strips" aria-hidden="true" />
       <canvas ref={curtainRef} className="plate plate--curtain" aria-hidden="true" />
       <div className="starfield" aria-hidden="true">
         <span className="starfield__patch starfield__patch--tr" />
         <span className="starfield__patch starfield__patch--bl" />
-      </div>
-      <div className="spectrum" aria-hidden="true">
-        <i />
-        <i />
-        <i />
       </div>
       <FlipField ref={flipRef} />
 

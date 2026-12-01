@@ -8,6 +8,7 @@ import {
 } from './math';
 import { rgba, type ThemePalette } from './theme';
 import { type Camera3D, projectPlane, projectPoint } from './zEngine';
+import { STAGE2_START } from './stageAperture';
 
 export interface SpacetimeParams {
   /** Timeline clock in seconds */
@@ -41,13 +42,14 @@ export function renderSpacetimeLayer(
   const { t, tunnelZ, warpVelocity, tunnelIntensity, reducedMotion } = params;
   const { width, height } = cam;
 
-  // 1. HORIZONTAL ORIGIN BASELINE HAIRLINE (ignites at t=0.0s, persists cleanly)
+  // 1. HORIZONTAL ORIGIN BASELINE HAIRLINE (ignites at t=0.0s, recedes cleanly on dock)
   const baselineIgnition = reducedMotion ? 1 : electricalSnap(t, 0.02);
   const baselineExpand = reducedMotion ? 1 : easeOutExpo(clamp(t / 0.36));
+  const baselineFade = t < 3.15 ? 1 : clamp(1 - (t - 3.15) / 0.55);
   const baselineAlpha =
-    t < 2.55
-      ? lerp(0.55, 0.24, clamp((t - 0.95) / 1.4))
-      : lerp(0.24, 0.11, clamp((t - 2.55) / 1.1));
+    (t < STAGE2_START
+      ? lerp(0.55, 0.24, clamp((t - 0.95) / (STAGE2_START - 0.95)))
+      : lerp(0.24, 0.12, clamp((t - STAGE2_START) / 0.8))) * baselineFade;
 
   if (baselineIgnition > 0 && baselineAlpha > 0.008) {
     const vp = projectPlane(4.6, cam);

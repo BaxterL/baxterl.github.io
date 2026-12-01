@@ -97,62 +97,104 @@ function Home({ go }: { go: (s: SectionId) => void }) {
   )
 }
 
+const SHORT_PERIOD: Record<string, string> = {
+  '2019—2020': '19–20',
+}
+
 function Work({ go }: { go: (s: SectionId) => void }) {
-  const [hover, setHover] = useState<string | null>(null)
-  const current = WORK.find((w) => w.id === hover)
+  const [selected, setSelected] = useState<'featured' | string>('featured')
+
+  const featured = useMemo(() => WORK.filter((w) => w.pick).reverse(), [])
+  const items = useMemo(
+    () => (selected === 'featured' ? featured : WORK.filter((w) => w.period === selected)),
+    [selected, featured],
+  )
+
   return (
     <>
-      <Head meta="01" kicker="WORK │ 时间线 2019—2026 │ 代表作" />
+      <Head meta="01" kicker="WORK │ 2019 — 2026" />
       <Title zh="一路做过来" />
-      <div className="timeline reveal" style={r(2)} onPointerLeave={() => setHover(null)}>
-        {PERIODS.map((period) => (
-          <div className="tl-col" key={period}>
-            <div className="tl-tick">
-              <i />
-              {period}
-            </div>
-            <div className="tl-stack">
-              {WORK.filter((w) => w.period === period).map((w) => {
-                const Tag = w.href ? 'a' : 'div'
-                return (
-                  <Tag
-                    key={w.id}
-                    className={`tl-card${hover === w.id ? ' is-hot' : ''}${
-                      w.href ? '' : ' is-flat'
-                    }`}
-                    href={w.href}
-                    {...(w.href?.startsWith('http')
+
+      <div className="work-axis reveal" style={r(2)} role="tablist" aria-label="年份筛选">
+        <button
+          type="button"
+          role="tab"
+          aria-selected={selected === 'featured'}
+          className={`work-axis__stop work-axis__stop--pick${
+            selected === 'featured' ? ' is-active' : ''
+          }`}
+          onClick={() => setSelected('featured')}
+        >
+          <span className="work-axis__node" aria-hidden="true" />
+          <span className="work-axis__label">精选</span>
+          <span className="work-axis__count">{String(featured.length).padStart(2, '0')}</span>
+        </button>
+        {PERIODS.map((period) => {
+          const count = WORK.filter((w) => w.period === period).length
+          const hasPick = WORK.some((w) => w.period === period && w.pick)
+          const active = selected === period
+          return (
+            <button
+              key={period}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              className={`work-axis__stop${active ? ' is-active' : ''}${
+                hasPick ? ' has-pick' : ''
+              }`}
+              onClick={() => setSelected(period)}
+            >
+              <span className="work-axis__node" aria-hidden="true" />
+              <span className="work-axis__label">{SHORT_PERIOD[period] ?? period}</span>
+              <span className="work-axis__count">{String(count).padStart(2, '0')}</span>
+            </button>
+          )
+        })}
+      </div>
+
+      <div
+        key={selected}
+        className="work-grid reveal"
+        data-count={items.length}
+        style={r(3)}
+        role="tabpanel"
+      >
+        {items.map((w, idx) => {
+          const Tag = w.href ? 'a' : 'article'
+          return (
+            <Tag
+              key={w.id}
+              className={`work-card${w.href ? ' is-link' : ''}${w.pick ? ' is-pick' : ''}`}
+              style={{ '--ci': idx } as CSSProperties}
+              {...(w.href
+                ? {
+                    href: w.href,
+                    ...(w.href.startsWith('http')
                       ? { target: '_blank', rel: 'noreferrer' }
-                      : {})}
-                    onPointerEnter={() => setHover(w.id)}
-                    onFocus={() => setHover(w.id)}
-                    style={{ '--c': PHASES[w.phase].color } as CSSProperties}
-                  >
-                    <i className="tl-card__dot" />
-                    {w.pick && <i className="tl-card__pick" title="代表作" />}
-                    {w.href && (
-                      <i className="tl-card__go" title="可打开">
-                        ↗
-                      </i>
-                    )}
-                    <span className="tl-card__title">{w.title}</span>
-                    <span className="tl-card__sub">{w.sub}</span>
-                  </Tag>
-                )
-              })}
-            </div>
-          </div>
-        ))}
+                      : {}),
+                  }
+                : {})}
+            >
+              <div className="work-card__top">
+                <span className="work-card__meta">
+                  <b>{w.period}</b>
+                  <i>//</i>
+                  <span>{PHASES[w.phase].en}</span>
+                </span>
+                <span className="work-card__badges">
+                  {w.pick && <i className="work-card__star" aria-label="代表作" />}
+                  {w.href && <span className="work-card__arrow" aria-hidden="true">↗</span>}
+                </span>
+              </div>
+              <h2 className="work-card__title">{w.title}</h2>
+              <p className="work-card__sub">{w.sub}</p>
+              <p className="work-card__desc">{w.desc}</p>
+            </Tag>
+          )
+        })}
       </div>
-      <div className="tl-caption reveal" style={r(5)}>
-        <span className="tl-caption__tag">
-          {current ? `${current.period} │ ${PHASES[current.phase].zh}` : '2019 → 2026'}
-        </span>
-        <span className="tl-caption__desc">
-          {current ? current.desc : '代表作 │ 悬停查看细节，点击打开 │ 全部仓库在下一页'}
-        </span>
-      </div>
-      <div className="section__foot reveal" style={r(6)}>
+
+      <div className="section__foot reveal" style={r(4)}>
         <button className="btn" onClick={() => go('repos')}>
           全部仓库 <span className="btn__arrow">→</span>
         </button>

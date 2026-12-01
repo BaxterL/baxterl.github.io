@@ -1,5 +1,7 @@
-﻿/** Star-chart vocabulary: orbit lines, four-point stars, constellation traces,
- *  measured ticks and one violet field. One pair of accent colours, no more. */
+﻿import { METRICS } from './layout'
+
+/** Star-chart vocabulary: orbit lines, four-point stars, constellation traces,
+ *  measured ticks and constructivist core. One accent colour, crisp geometry. */
 export type ShapeKind = 'orbit' | 'star' | 'field' | 'constellation' | 'scale' | 'arc'
 
 export type Ink = 'orbit' | 'flare' | 'cyan' | 'ink' | 'ink2' | 'paper'
@@ -42,28 +44,28 @@ const off = (x: number, y: number): Pose => ({ x, y, s: 0.001, r: 0, a: 0 })
  * the index owns the right rail — chart marks never print over either.
  */
 export const POSES: Record<SectionId, Record<string, Pose>> = {
-  /* 00 — the plate: one violet field, a bright star, the chart around it */
+  /* 00 — the plate: unified mechanical astrolabe docked cleanly between left type and right nav */
   home: {
-    field: { x: 0.735, y: 0.4, s: 1.55, r: 0, a: 1 },
-    orbitMain: { x: 0.735, y: 0.4, s: 3.1, r: 0, a: 0.9 },
-    starMajor: { x: 0.845, y: 0.205, s: 0.9, r: 0, a: 1 },
-    starGlint: { x: 0.685, y: 0.4, s: 0.34, r: 0, a: 1 },
-    constA: { x: 0.81, y: 0.665, s: 1.5, r: 0, a: 0.85 },
-    scaleA: { x: 0.735, y: 0.795, s: 1.45, r: 0, a: 0.8 },
-    arcA: { x: 0.63, y: 0.62, s: 1.9, r: 0, a: 0.9 },
+    field: { x: 0.682, y: 0.455, s: 1.56, r: 0, a: 1 },
+    orbitMain: { x: 0.682, y: 0.455, s: 3.02, r: 0, a: 0.96 },
+    starMajor: { x: 0.798, y: 0.23, s: 0.54, r: 0, a: 0.92 },
+    starGlint: { x: 0.585, y: 0.34, s: 0.28, r: 0, a: 0.88 },
+    constA: { x: 0.76, y: 0.71, s: 1.32, r: 0, a: 0.78 },
+    scaleA: { x: 0.682, y: 0.81, s: 1.38, r: 0, a: 0.74 },
+    arcA: { x: 0.585, y: 0.65, s: 1.72, r: 0, a: 0.8 },
     orbitThin: off(0.86, 0.52),
     constB: off(0.7, 0.2),
   },
 
-  /* 01 — work: the timeline owns the bottom, the chart sits above it */
+  /* 01 — work: editorial showcase owns the stage, compact astrolabe sits cleanly below masthead */
   work: {
-    orbitMain: { x: 0.79, y: 0.145, s: 1.65, r: 0, a: 0.7 },
-    starMajor: { x: 0.655, y: 0.185, s: 0.62, r: 0, a: 1 },
-    starGlint: { x: 0.885, y: 0.245, s: 0.3, r: 0, a: 1 },
-    constA: { x: 0.865, y: 0.335, s: 1.05, r: 0, a: 0.7 },
-    scaleA: { x: 0.71, y: 0.075, s: 1.0, r: 0, a: 0.55 },
+    orbitMain: { x: 0.845, y: 0.245, s: 1.24, r: 0, a: 0.64 },
+    field: { x: 0.845, y: 0.245, s: 0.64, r: 0, a: 0.58 },
+    starMajor: { x: 0.745, y: 0.205, s: 0.38, r: 0, a: 0.82 },
+    starGlint: { x: 0.91, y: 0.31, s: 0.22, r: 0, a: 0.82 },
+    constA: off(0.865, 0.335),
+    scaleA: { x: 0.77, y: 0.155, s: 0.88, r: 0, a: 0.44 },
     arcA: off(0.62, 0.2),
-    field: off(0.72, 0.4),
     orbitThin: off(0.86, 0.52),
     constB: off(0.7, 0.2),
   },
@@ -200,4 +202,37 @@ export const POSES_M: Record<SectionId, Record<string, Pose>> = {
     constA: off(0.8, 0.7),
     constB: off(0.7, 0.2),
   },
+}
+
+export interface OrbitDockTarget {
+  /** Exact screen pixel center of orbitMain */
+  cx: number
+  cy: number
+  /** Exact outer graduated vernier limb radius (0.62 * actorM) */
+  limbR: number
+  /** Exact inner field core radius (0.88 * fieldM) */
+  fieldR: number
+}
+
+/** Shared pixel-exact dock target so StageEngine's intro aperture morphs directly into PosterEngine's astrolabe. */
+export function computeOrbitDockTarget(
+  width: number,
+  height: number,
+  section: SectionId = 'home',
+): OrbitDockTarget {
+  const w = Math.max(320, Math.round(width))
+  const h = Math.max(320, Math.round(height))
+  const mt = METRICS(w, h)
+  const portrait = h > w * 1.02
+  const table = portrait ? POSES_M[section] : POSES[section]
+  const orbitPose = table.orbitMain ?? POSES.home.orbitMain
+  const fieldPose = table.field ?? POSES.home.field
+  const actorM = orbitPose.s * mt.m
+  const fieldM = (fieldPose.a > 0.01 ? fieldPose.s : orbitPose.s * 0.517) * mt.m
+  return {
+    cx: orbitPose.x * w,
+    cy: orbitPose.y * h,
+    limbR: actorM * 0.62,
+    fieldR: fieldM * 0.88,
+  }
 }

@@ -44,6 +44,12 @@ export function easeOutCubic(x: number): number {
   return 1 - Math.pow(1 - c, 3);
 }
 
+/** Smooth architectural rail glide: poised launch, crisp transit, damped lock */
+export function easeInOutQuart(x: number): number {
+  const c = clamp(x);
+  return c < 0.5 ? 8 * c * c * c * c : 1 - Math.pow(-2 * c + 2, 4) / 2;
+}
+
 /** Mechanical detent elastic overshoot */
 export function easeOutBack(x: number, overshoot = 1.65): number {
   const c = clamp(x) - 1;

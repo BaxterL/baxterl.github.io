@@ -31,7 +31,7 @@ export function renderKineticStrips(
   const { t, width, height, isMobile, reducedMotion } = params;
   const bottomInset = params.bottomInset ?? (isMobile ? 40 : 46);
 
-  const enterT = reducedMotion ? 1 : clamp((t - 2.8) / 0.65);
+  const enterT = reducedMotion ? 1 : clamp((t - 2.55) / 0.62);
   if (enterT <= 0.001) return;
 
   const wipe = easeOutExpo(enterT);
