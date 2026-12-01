@@ -45,6 +45,7 @@ export default function App() {
   const [book, setBook] = useState(initial.current.book)
   const [entering, setEntering] = useState(false)
   const [revealed, setRevealed] = useState(false)
+  const [transitioning, setTransitioning] = useState(false)
   const [autoPlay, setAutoPlay] = useState(false)
   const [theme, setTheme] = useState<ThemeName>(themeOf)
 
@@ -152,6 +153,7 @@ export default function App() {
     }
     engine.finishIntro()
     busyRef.current = true
+    setTransitioning(true)
     kitRef.current?.play('whoosh', 0.8)
 
     const run = async () => {
@@ -169,6 +171,7 @@ export default function App() {
         gesture === 'flip' ? flipRef.current?.reveal() : engine.curtainReveal()
       enterTimer.current = window.setTimeout(() => setEntering(true), 170)
       await revealed
+      setTransitioning(false)
       busyRef.current = false
     }
     void run()
@@ -340,7 +343,9 @@ export default function App() {
 
   return (
     <div
-      className={`app${revealed ? ' is-revealed' : ' is-intro'}`}
+      className={`app${revealed ? ' is-revealed' : ' is-intro'}${
+        transitioning ? ' is-transitioning' : ''
+      }`}
       onPointerDown={onPointerDown}
       onPointerUp={onPointerUp}
     >

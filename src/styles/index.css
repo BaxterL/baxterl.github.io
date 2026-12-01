@@ -232,8 +232,9 @@ button {
 
 .plate--strips {
   z-index: 2;
+  /* 常驻：一直显示，占页面上下最外侧的留白带，不压任何文字 */
   opacity: 1;
-  transition: opacity 520ms var(--ease-plain);
+  transition: opacity 320ms var(--ease-plain);
 }
 
 .plate--poster {
@@ -267,13 +268,15 @@ button {
   opacity: 1;
 }
 
-/* 交棒：光圈锁定后淡出，作品集自己的星图与文案接管 */
+/* 交棒：光圈先退干净，星图再接手，中间不留两套圆环叠在一起的画面 */
 .app.is-revealed .plate--stage {
   opacity: 0;
+  transition: opacity 420ms var(--ease-plain);
 }
 
 .app.is-revealed .plate--poster {
   opacity: 1;
+  transition: opacity 560ms var(--ease-plain) 380ms;
 }
 
 .plate--curtain {
@@ -624,7 +627,7 @@ button {
   grid-column: 1 / 8;
   /* 从最上一行起排，内容多的时候自己长上去，不会被 8 栏切掉 */
   grid-row: 1 / 9;
-  max-width: 620px;
+  max-width: 720px;
   z-index: 1;
   display: flex;
   flex-direction: column;
@@ -920,8 +923,40 @@ button {
    Work — timeline records
    -------------------------------------------------------------------------- */
 
+/* 作品页不是一小列文字，它自己占满整块版面（右侧给导航让位） */
 .section--work .stack {
   grid-column: 1 / 11;
+  max-width: none;
+  justify-content: center;
+  gap: clamp(10px, 1.4vh, 16px);
+  padding-right: clamp(8px, 1.2vw, 20px);
+}
+
+/* 7 个年代的卡片并排放不下：改成一条横向的年份带，内容自己找位置 */
+.timeline {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  align-content: start;
+  align-items: start;
+  column-gap: clamp(8px, 1vw, 16px);
+  width: 100%;
+  padding-top: 10px;
+}
+
+.tl-col {
+  min-width: 0;
+}
+
+/* 卡片里的字允许折行，别再被 ellipsis 吃掉 */
+.tl-card__title {
+  white-space: normal;
+}
+
+.tl-card__sub {
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
 }
 
 .timeline {
