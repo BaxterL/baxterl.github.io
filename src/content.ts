@@ -247,6 +247,13 @@ export const LINKS: LinkItem[] = [
   { num: 'L.02', label: '个人网站', note: 'tenflake.cn', href: SITE.site, go: 'VISIT', external: true },
   {
     num: 'L.03',
+    label: '主页 · 二级页面',
+    note: 'tenflake.cn 动效版 · 同一份代码',
+    href: '/showcase/',
+    go: 'OPEN',
+  },
+  {
+    num: 'L.04',
     label: 'B 站空间',
     note: '命令教程 · 已停更',
     href: SITE.bilibili,
@@ -254,14 +261,14 @@ export const LINKS: LinkItem[] = [
     external: true,
   },
   {
-    num: 'L.04',
+    num: 'L.05',
     label: '邮箱',
     note: '2954839300@qq.com',
     href: 'mailto:2954839300@qq.com',
     go: 'MAIL',
   },
   {
-    num: 'L.05',
+    num: 'L.06',
     label: '旧站 · 命令宝典',
     note: 'legacy/v1 已封存 · 旧站收录的指令资料',
     href: '#/book',
